@@ -316,7 +316,7 @@ function frame(W,H,p){const w=Math.max(160,W-p.r),h=Math.max(110,H-p.t-p.b),A=w/
  // upright phones frame the face of the flasher, up against the top of the free space. Whatever height is left over shows the ice and the hole
  look.set(port?-.4:mix(-.02,-.12),port?2.3-sp*mix(.36,.1):mix(1.72-Math.min(.35,sp*.12),2.25),.4);mc.position.set(look.x+.25,look.y+D*.25,look.z+D*.968);mc.lookAt(look);mc.setViewOffset(w,h,0,-p.t,W,H);mc.updateMatrixWorld();S.updateMatrixWorld();
  const u=h/(2*D*f),put=(o,id,a,b)=>{o.getWorldPosition(v).project(mc);const e=document.getElementById(id);e.style.left=(v.x+1)/2*W+'px';e.style.top=(1-v.y)/2*H+'px';e.style.width=a*u+'px';e.style.height=b*u+'px'};
- put(knobs[0],'k-range',.46,.46);put(knobs[1],'k-select',.46,.46);put(mid,'tapu',3.9,3.6);keys.forEach(k=>put(k,'h-'+k.userData.n,.29,.29))}
+ put(knobs[0],'k-range',.46,.46);put(knobs[1],'k-select',.46,.46);put(mid,'tapu',3.9,3.6);v.set(DX,0,FZ).applyMatrix4(head.matrixWorld).project(mc);FL.dial={x:(v.x+1)/2*W,y:(1-v.y)/2*H,r:DR*u};keys.forEach(k=>put(k,'h-'+k.userData.n,.29,.29))}
 FL.draw=(t,d)=>{const W=st.clientWidth,H=st.clientHeight,q0=FL.pad;if(!W||!H||!q0)return;
  // camera window: a strip above the rod controls on tall screens, a column on wide ones
  const cam=FL.cam,up=W-q0.r<H*.95,free=H-q0.dock,cr=!cam?null:up?[0,q0.dock,W,Math.round(free*.4)]:[Math.round((W-q0.r)*.58),0,Math.round((W-q0.r)*.42),H];

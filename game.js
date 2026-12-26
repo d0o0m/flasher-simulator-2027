@@ -1,6 +1,6 @@
 {
 // what scene.js reads each frame
-const FL=window.FL={get G(){return G},get man(){return man},get hold(){return hold},get cam(){return cam},get SPOT(){return SPOT},drawDial:(...a)=>drawDial(...a),glow:[0,0,0]};
+const FL=window.FL={lesson:{on:0},get G(){return G},get man(){return man},get hold(){return hold},get cam(){return cam},get SPOT(){return SPOT},drawDial:(...a)=>drawDial(...a),glow:[0,0,0]};
 const $=i=>document.getElementById(i),R=Math.random,rnd=(a,b)=>a+R()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RX=['Off','x1','x2','x4','x10'],RFT=[0,20,40,80,200],RM=[0,10,20,40,100],BEAMS=[['Narrow\n455 kHz',9],['Wide\n240 kHz',19]];
 // each palette: weak, medium, strong
@@ -215,7 +215,7 @@ const scoring=()=>!set.free&&trip&&!trip.done,mmss=t=>{t=Math.max(0,Math.ceil(t)
 function tick(dt){if(!scoring())return;const a=trip.t;trip.t=a-dt;if(Math.ceil(a)!=Math.ceil(trip.t)){chip();if(Math.ceil(trip.t)%10==0)save()}
  for(const[s,m]of[[120,'Two minutes left on your trip.'],[30,'30 seconds left. A fish that is hooked when time runs out still counts.']])if(a>s&&trip.t<=s)say(m,5);
  if(trip.t<=0&&!G.fight)finish()}
-function step(dt){tick(dt);if(trip?.done&&!set.free)return document.querySelector('dialog[open]')?0:bucket();G.bt+=dt;const p=SPOT,lu=LURES[set.lure];
+function step(dt){if(FL.lesson.on)FL.lesson.tick(dt);tick(dt);if(trip?.done&&!set.free)return document.querySelector('dialog[open]')?0:bucket();G.bt+=dt;const p=SPOT,lu=LURES[set.lure];
  // rod movement
  snap=Math.max(0,snap-dt*3);G.pat=G.fight||G.drop?0:Math.sin(Math.min(1,snap)*3.14)*1.3;
  if(G.drop){if(G.noteT>0)G.noteT-=dt;return lower(dt)}
@@ -405,7 +405,7 @@ const tab=i=>{$('panel').dataset.tab=i;for(const q of[0,1])$('tab'+q).setAttribu
 const sheet=(o,i)=>{open=o;if(i!=null)tab(i);rig.classList.toggle('open',!!o);$('tapu').setAttribute('aria-expanded',!!o);if(o&&!set.tip){set.tip=1;save()}rig.classList.toggle('tipped',!!set.tip);lay()};
 // the part of the screen the interface leaves free: scene.js frames the flasher and the hole inside it
 function lay(){const H=rig.clientHeight,dk=rig.querySelector('.act').offsetHeight,pn=$('panel'),side=pn.offsetWidth<rig.clientWidth*.7;rig.style.setProperty('--dock',dk+'px');
- FL.pad={t:$('coach').offsetTop+(!set.hint?(H>520?50:46):(H>520?60:34)+(open?0:36)),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
+ FL.pad={t:FL.lesson.on?FL.lesson.top():$('coach').offsetTop+(!set.hint?(H>520?50:46):(H>520?60:34)+(open?0:36)),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
 new ResizeObserver(lay).observe(rig);new ResizeObserver(lay).observe($('panel'));
 $('tapu').onclick=()=>sheet(open?0:1,0);$('pclose').onclick=()=>{sheet(0);$('tapu').focus({preventScroll:true})};for(const q of[0,1])$('tab'+q).onclick=()=>tab(q);tab(0);
 $('guideb').onclick=()=>$('guide').showModal();$('gclose').onclick=()=>$('guide').close();
@@ -505,7 +505,7 @@ function ui(){const sm=(i,t,on)=>{$('key-'+i).querySelector('small').textContent
  hookUi();spoolUi();}
 function drawLog(){const u=$('log');u.textContent='';if(!log.length){const l=document.createElement('li');l.textContent='No fish yet. Landed fish are listed here.';u.append(l)}
  for(const c of log.slice(0,10)){const l=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=SP[c.id]?.n||'Fish';s.textContent=`${c.len} in, ${c.lb} lb${c.at?', '+c.at:''}${c.kept==null?'':c.kept?', kept':', released'}`;l.append(b,s);u.append(l)}}
-function save(){try{localStorage.setItem('flasher-v2',JSON.stringify({set,log,holes,trip,best}))}catch{}}
+function save(){if(FL.lesson.on)return;try{localStorage.setItem('flasher-v2',JSON.stringify({set,log,holes,trip,best}))}catch{}}
 // how hard the rattle bell on the rod tip shakes: a bite rings it, a hooked fish keeps it going, and a run sets it off
 const ringing=()=>{const F=G.fight;if(F)return F.run?.65+.35*F.ten:hold<0?.18+.3*F.ten:.05;return G.fish.some(f=>f.bite)?.55:0};
 
@@ -525,7 +525,7 @@ const ro=new ResizeObserver(strips);ro.observe($('reads'));
 function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;SND.music(splash||$('mapd').open?1:0);if(!splash&&!document.querySelector('dialog[open]')){step(dt);SND.tick(dt,man+G.pat,document.querySelector('dialog[open]')?0:ringing())}else SND.tick(dt,man+G.pat,0);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
 // title screen: the game waits underneath until it is tapped away
 let splash=1,onplay;rig.inert=true;
-const go=free=>{if(!splash)return;splash=0;SND.set(set.snd);if(set.tilt&&navigator.maxTouchPoints)FL.tilt.begin(1);awake();set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');onplay?.()};
+const go=(free,then=onplay)=>{if(!splash)return;splash=0;SND.set(set.snd);if(set.tilt&&navigator.maxTouchPoints)FL.tilt.begin(1);awake();set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');then?.()};
 // music starts with the page wherever the browser allows it. Phones hold sound back until the first touch, so there it starts on that touch
 const mute=()=>document.querySelectorAll('.spk').forEach(b=>{b.setAttribute('aria-pressed',!set.snd);b.setAttribute('aria-label',set.snd?'Mute sound':'Turn sound on')});
 document.querySelectorAll('.spk').forEach(b=>b.onclick=()=>{set.snd=1-set.snd;SND.set(set.snd);ui();save();mute()});
@@ -536,5 +536,16 @@ function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))|
  for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
  if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0};else if(q&&!q.done&&q.t<=0&&Array.isArray(q.b))best=Math.max(best,score(q.b.filter(c=>LIM[c?.id]&&isFinite(c.len))))}title();
  if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',4]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+/* the guided lesson in tutorial.js plays in the real game. It borrows everything, saves nothing, and puts it all back at the end */
+{const L=FL.lesson;let kept;
+ L.begin=then=>{save();kept=JSON.stringify({set,log,holes,trip,best});L.on=1;LK.shut();for(const d of document.querySelectorAll('dialog[open]'))d.close();trip=null;set.free=1;set.lure=1;set.met=set.pal=0;hold=0;cam=0;$('cam').setAttribute('aria-pressed',false);
+  const run=()=>{set.free=1;trip=null;powerOff();newSpot(0,1);sheet(0);chip();ui();then()};splash?go(1,run):run()};
+ L.end=play=>{const k=JSON.parse(kept),snd=set.snd,tl=set.tilt;L.on=0;LK.shut();if($('card').open){chose=1;$('card').close()}Object.assign(set,k.set,{snd,tilt:tl});log=k.log;holes.splice(0,holes.length,...k.holes);trip=k.trip;best=k.best;
+  if(G.fight)end('');SPOT=LK.current();set.night=set.time==2?1:0;powerOff();newSpot(0,1);sheet(0);drawLog();mini();chip();ui();title();save();splash=1;rig.inert=true;$('splash').classList.remove('gone');if(play)go()};
+ // a clean hole: nothing swims by until the lesson brings its own fish
+ L.clean=()=>{Object.assign(SPOT,{mix:{},sum:.01,w:0,sl:1,nb:0});Object.assign(G,{fish:[],weeds:[],nb:null,nbT:1e9,next:1e9});buf=null};
+ L.fish=()=>{const f={hot:0,cool:1e9,id:'walleye',len:23,e:echoOf('walleye',23),climb:20,big:.6,x:.3,z:G.b-1.6,home:1.6,vx:0,vz:0,st:'look',int:.35,mood:1,age:0,side:1,pass:.3,bite:0,nib:0};G.fish=[f];return f};
+ L.ready=()=>{G.drop=0;hold=0;set.hook=G.line=G.z;ui();lay()};L.key=()=>{if(U.fn=='gain')U.fnT=9};
+ L.info=()=>({open,range:rangeFt(G.b),off:off(),long:tooLong(),gain:set.gain,want:Math.min(16,wantGain()+2),fn:U.fn,hold,tilt,lay});L.close=()=>sheet(0)}
 const H=window.claude?.hot;H?.snapshot?.(()=>({set,log,holes,trip,best}));H?.ready?H.ready(start):start(H?.data);
 }
