@@ -327,7 +327,7 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
  {const a=G.A,k=a<.12?0:a<.9?1:a<2.4?2:3,E=[0,.12,.9,2.4,5.5],q=(k+clamp((a-E[k])/(E[k+1]-E[k]),0,1))/4;rig.classList.toggle('jigs',!G.fight&&!G.drop&&!off());$('jigp').style.left=`calc(${(q*100).toFixed(1)}% - ${(q*4).toFixed(1)}px)`;if($('jig').dataset.k!=k){$('jig').dataset.k=k;$('jig').setAttribute('aria-label','Your jigging: '+['still','gentle','lively','hard'][k])}}
  grip()
  cue(t);if(!open)t=t.replace(/\. (Press|Turn) (Gain|Noise|Beam|the Range|the gain)/,(m,a,b)=>`. Tap the flasher, then ${a.toLowerCase()} ${b}`).replace(', then turn Select',' and turn Select');
- if($('msg').textContent!==t)$('msg').textContent=t;$('coach').className=hot?'hot':''}
+ if($('msg').textContent!==t)$('msg').textContent=t;$('coach').className=hot?'hot':'';rig.classList.toggle('news',!set.hint&&G.noteT>0&&!!G.note)}
 
 // light up the control the tip is talking about
 function cue(t){const on=/Press Beam/.test(t)?'key-beam':/Press Noise/.test(t)?U.fn=='noise'?'select-up':'key-noise':/Press Gain/.test(t)?U.fn=='gain'?'select-up':'key-gain':/gain down/.test(t)?U.fn=='gain'?'select-dn':'key-gain':/Range dial up/.test(t)?'range-up':/Range dial down/.test(t)?'range-dn':/[Hh]old(ing)? Out/.test(t)?'down':/Hold In|Reel up/.test(t)?'up':'';
@@ -362,7 +362,10 @@ for(const[k,st]of[['range',27.7],['select',14]]){const e=$('d-'+k);let a0=null,a
 for(const k in KEYS)for(const e of[$('key-'+k),$('h-'+k)]){let t=0,held=0;const off=()=>{clearTimeout(t);setTimeout(()=>{if(FL.press==k)FL.press=''},130)};
  e.onpointerdown=()=>{held=0;FL.press=k;clearTimeout(t);if(HOLD[k])t=setTimeout(()=>{held=1;if(!dead0())HOLD[k]()},650)};e.onpointerup=e.onpointerleave=e.onpointercancel=off;e.oncontextmenu=v=>v.preventDefault();
  e.onclick=()=>{acted=1;if(!held){click(15);if(!dead0())KEYS[k]()}held=0}}
-const cyc=id=>$(id).onclick=()=>{set[id]=1-set[id];ui();save();if(id=='snd'){SND.set(set.snd);mute()}if(id=='buzz')buzz([40,60,120])};['snd','hint','buzz'].forEach(cyc);$('night').onclick=()=>{set.time=set.time==2?0:2;set.night=set.time==2?1:0;SPOT=LK.current();ui();save()};
+const cyc=id=>$(id).onclick=()=>{set[id]=1-set[id];ui();save();if(id=='snd'){SND.set(set.snd);mute()}if(id=='buzz')buzz([40,60,120])};['snd','buzz'].forEach(cyc);
+// tap a tip and the coach folds away to a megaphone, which leaves the jigging meter and more room for the flasher
+const coachTo=v=>{set.hint=v;ui();save();mini();coach()},mini=()=>{rig.classList.toggle('mini',!set.hint);const c=$('coach');c.setAttribute('aria-expanded',!!set.hint);set.hint?c.removeAttribute('aria-label'):c.setAttribute('aria-label','Show coaching tips');lay()};
+$('hint').onclick=()=>coachTo(1-set.hint);$('coach').onclick=()=>{click(7);coachTo(1-set.hint)};$('coach').onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();coachTo(1-set.hint)}};$('night').onclick=()=>{set.time=set.time==2?0:2;set.night=set.time==2?1:0;SPOT=LK.current();ui();save()};
 if(!HAP)$('buzz').disabled=true;
 /* tilt to jig: raising the top of the phone lifts the rod tip, a quick upward snap sets the hook */
 {let on=0,held=0,zero=null,seen=0,lastA=null,lastT=0,perm=null,cool=0;const b=$('tilt'),lbl=t=>b.querySelector('small').textContent=t;
@@ -396,7 +399,7 @@ const tab=i=>{$('panel').dataset.tab=i;for(const q of[0,1])$('tab'+q).setAttribu
 const sheet=(o,i)=>{open=o;if(i!=null)tab(i);rig.classList.toggle('open',!!o);$('tapu').setAttribute('aria-expanded',!!o);if(o&&!set.tip){set.tip=1;save()}rig.classList.toggle('tipped',!!set.tip);lay()};
 // the part of the screen the interface leaves free: scene.js frames the flasher and the hole inside it
 function lay(){const H=rig.clientHeight,dk=rig.querySelector('.act').offsetHeight,pn=$('panel'),side=pn.offsetWidth<rig.clientWidth*.7;rig.style.setProperty('--dock',dk+'px');
- FL.pad={t:$('coach').offsetTop+(H>520?60:34)+(open?0:36),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
+ FL.pad={t:$('coach').offsetTop+(!set.hint?(H>520?50:46):(H>520?60:34)+(open?0:36)),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
 new ResizeObserver(lay).observe(rig);new ResizeObserver(lay).observe($('panel'));
 $('tapu').onclick=()=>sheet(open?0:1,0);$('pclose').onclick=()=>{sheet(0);$('tapu').focus({preventScroll:true})};for(const q of[0,1])$('tab'+q).onclick=()=>tab(q);tab(0);
 $('guideb').onclick=()=>$('guide').showModal();$('gclose').onclick=()=>$('guide').close();
@@ -519,6 +522,6 @@ function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))|
  const o=d?.set?.gain&&'lite'in d.set?d:{...s,log:s.log||d?.log};
  for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
  if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0}}title();
- if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',3]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+ if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',3]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
 const H=window.claude?.hot;H?.snapshot?.(()=>({set,log,holes,trip,best}));H?.ready?H.ready(start):start(H?.data);
 }
