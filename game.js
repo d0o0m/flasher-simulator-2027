@@ -523,13 +523,14 @@ $('reads').innerHTML=EX.map((e,i)=>`<div><h3>${e[0]}</h3><canvas id="ex${i}" rol
 function strips(){if(!$('reads').clientWidth)return;EX.forEach((e,i)=>{const[x,w,h]=fit($('ex'+i)),n=300,s={gain:9,cone:1,ir:0,pal:set.pal,...e[3]},v=scan({b:28,sl:e[2].sl,jig:{z:e[2].jig,e:2},fish:e[2].fish},s,n,i=>i/n*34,34/n);x.clearRect(0,0,w,h);for(let j=0;j<n;j++){const c=colour(v[j],s);if(c){x.fillStyle=c;x.fillRect(j/n*w,0,w/n+.6,h)}}const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,'#050607');q.addColorStop(.22,'#05060700');q.addColorStop(.78,'#05060700');q.addColorStop(1,'#050607');x.fillStyle=q;x.fillRect(0,0,w,h)})}
 const ro=new ResizeObserver(strips);ro.observe($('reads'));
 
-function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;SND.music(splash||$('mapd').open?1:0);if(!splash&&!document.querySelector('dialog[open]')){step(dt);SND.tick(dt,man+G.pat,document.querySelector('dialog[open]')?0:ringing())}else SND.tick(dt,man+G.pat,0);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;{const m=splash||$('mapd').open;SND.music(m&&tune?1:0,!m||tune)}if(!splash&&!document.querySelector('dialog[open]')){step(dt);SND.tick(dt,man+G.pat,document.querySelector('dialog[open]')?0:ringing())}else SND.tick(dt,man+G.pat,0);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
 // title screen: the game waits underneath until it is tapped away
-let splash=1,onplay;rig.inert=true;
+let splash=1,onplay,tune=0;rig.inert=true;
 const go=(free,then=onplay)=>{if(!splash)return;splash=0;SND.set(set.snd);if(set.tilt&&navigator.maxTouchPoints)FL.tilt.begin(1);awake();set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');then?.()};
-// music starts with the page wherever the browser allows it. Phones hold sound back until the first touch, so there it starts on that touch
-const mute=()=>document.querySelectorAll('.spk').forEach(b=>{b.setAttribute('aria-pressed',!set.snd);b.setAttribute('aria-label',set.snd?'Mute sound':'Turn sound on')});
-document.querySelectorAll('.spk').forEach(b=>b.onclick=()=>{set.snd=1-set.snd;SND.set(set.snd);ui();save();mute()});
+// phones hold sound back until a touch, so the title screen opens muted and the speaker starts the music. The speaker is for the music and
+// the breeze behind it on the title and the map. The bell, clicks and auger follow Sound under Options
+const mute=()=>document.querySelectorAll('.spk').forEach(b=>{const v=tune&&set.snd;b.setAttribute('aria-pressed',!v);b.setAttribute('aria-label',v?'Stop the music':'Play the music')});
+document.querySelectorAll('.spk').forEach(b=>b.onclick=()=>{tune=tune&&set.snd?0:1;if(tune){set.snd=1;SND.set(1);ui();save()}mute()});
 $('play').onclick=()=>go();$('freeb').onclick=()=>go(1);const how=()=>{$('hplay').parentNode.hidden=!splash;$('how').showModal();$('how').querySelector('.hbody').scrollTop=0};
 $('howb').onclick=$('ghow').onclick=how;document.querySelectorAll('.scr').forEach(s=>{const b=[...s.querySelectorAll('.shot button')],l=s.querySelectorAll('li'),c=s.querySelector('.cap');b.forEach((q,i)=>q.onclick=()=>{b.forEach(o=>o.setAttribute('aria-pressed',o==q));c.innerHTML='<span>'+l[i].innerHTML+'</span>'})});$('hclose').onclick=()=>$('how').close();$('hplay').onclick=()=>{$('how').close();go()};
 function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))||{log:JSON.parse(localStorage.getItem('flasher-v1'))?.log}}catch{}if(s.set&&!('lite'in s.set))s.set.pal=0; // open on the palette most people know the unit by

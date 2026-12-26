@@ -1,7 +1,7 @@
 // All sound is made here, with no audio files: a breeze over the ice, the swish of the rod tip, the rattle bell clipped to it,
 // and a slow karimba tune for the title screen and the lake map.
 window.SND=(()=>{
- let ac,out,gust,whis,swish,sband,bells=[],clicks={},on=0,tip=null,sp=0,next=0,gt=0;
+ let ac,out,air,gust,whis,swish,sband,bells=[],clicks={},on=0,tip=null,sp=0,next=0,gt=0;
  const rnd=(a,b)=>a+Math.random()*(b-a);
  // soft noise that loops without a click: the tail is faded into the head
  const noise=sec=>{const r=ac.sampleRate,n=sec*r|0,x=r*.5|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0),t=new Float32Array(n+x);let a=0,c=0,e=0;
@@ -23,10 +23,10 @@ window.SND=(()=>{
    d[i]=Math.tanh(ex*1.15*mv+sc*1.0*bite+sl*3.2*wet)*.8*Math.min(1,(n-i)/900)}return b};
  const band=(type,f,q)=>{const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b},vol=v=>{const g=ac.createGain();g.gain.value=v;return g};
  function build(){ac=new(self.AudioContext||self.webkitAudioContext)();try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch{} // mix with music, and respect the silent switch
-  const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=6;out=vol(0);out.connect(lim).connect(ac.destination);
+  const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=6;out=vol(0);out.connect(lim).connect(ac.destination);air=vol(0);air.connect(out);
   const loop=s=>{const n=ac.createBufferSource();n.buffer=noise(s);n.loop=true;n.start();return n};
-  const w=loop(9);gust=vol(.12);w.connect(band('highpass',140,.4)).connect(band('lowpass',620,.3)).connect(gust).connect(out);
-  whis=band('bandpass',760,5);const wg=vol(.0);whis.g=wg;w.connect(whis).connect(wg).connect(out);
+  const w=loop(9);gust=vol(.12);w.connect(band('highpass',140,.4)).connect(band('lowpass',620,.3)).connect(gust).connect(air);
+  whis=band('bandpass',760,5);const wg=vol(.0);whis.g=wg;w.connect(whis).connect(wg).connect(air);
   const s=loop(3);sband=band('bandpass',1200,1.1);swish=vol(0);s.connect(band('highpass',500,.5)).connect(sband).connect(swish).connect(out);
   bells=[bell(2650),bell(3120)];clicks={range:tock(780,75),select:tock(1500,150),key:tock(520,60)}}
  function ding(v){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol(v*rnd(.75,1));s.buffer=bells[Math.random()*2|0];s.playbackRate.value=rnd(.97,1.04);s.connect(g).connect(out);s.start()}
@@ -44,7 +44,8 @@ window.SND=(()=>{
  function musBuild(){mus=vol(0);const dry=vol(.8),wet=vol(.34),rv=ac.createConvolver(),r=ac.sampleRate,n=2.4*r|0,b=ac.createBuffer(2,n,r);for(const c of[0,1]){const d=b.getChannelData(c);let l=0;for(let i=0;i<n;i++){l+=((Math.random()*2-1)-l)*.32;d[i]=l*Math.exp(-i/r*2.6)*Math.min(1,i/r*60)}}rv.buffer=b;mus.connect(dry).connect(out);mus.connect(rv).connect(wet).connect(out)}
  const pluck=(m,v,t)=>{const s=ac.createBufferSource(),g=vol(v*rnd(.88,1.08));s.buffer=tine(m);s.detune&&(s.detune.value=rnd(-4,4));s.connect(g).connect(mus);s.start(Math.max(ac.currentTime,t+rnd(-.008,.012)))};
  // called every frame. Notes are laid down well ahead, so a busy moment never makes the tune stumble
- function music(v){if(!on||!ac||ac.state!='running')return;const t=ac.currentTime;if(!mus)musBuild();
+ let blow=0;
+ function music(v,b){if(!on||!ac||ac.state!='running')return;const t=ac.currentTime;b=b?1:0;if(b!=blow){blow=b;air.gain.setTargetAtTime(b,t,.4)}if(!mus)musBuild();
   if(v!=want){want=v;mus.gain.cancelScheduledValues(t);mus.gain.setTargetAtTime(v?.85:0,t,v?.5:.9);if(v&&t-quiet>6){pos=0;at=t+.25}if(!v)quiet=t}
   if(!v)return;if(at<t)at=t+.05;
   while(at<t+1.6){const i=pos%8,bar=(pos>>3)%8,pass=(pos>>6)%4,a=ROLL[bar][i],m=pass==0?0:(pass==3?END:TUNE)[bar][i],slow=bar==7&&i>4?.05*(i-4):0;
