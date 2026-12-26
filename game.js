@@ -496,7 +496,7 @@ function bucket(){const d=trip.done,b=trip.b,u=$('bktl'),n=score(b);u.textConten
  const was=d?trip.was:best;$('bktm').textContent=d?!n?'No fish kept this time.':n>was?was?`New high score! You beat ${was}.`:'That is your first high score. Try to beat it.':n==was?'You matched your high score.':`High score: ${was}. You were ${was-n} short.`:`${mmss(trip.t)} left. ${best?`High score to beat: ${best}.`:'No high score yet.'} Fish in the bucket stay in the bucket.`;
  $('bktm').classList.toggle('win',!!d&&n>was);$('bkta').textContent=d?'New trip':'Keep fishing';$('bktz').textContent=d?'Free fishing':'End trip now';$('bktz').dataset.sure='';if(!$('bkt').open)pop('bkt')}
 function finish(){if(trip.done)return;const n=score(trip.b);trip.done=1;trip.was=best;best=Math.max(best,n);hold=0;save();chip();title();bucket()}
-const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0};dry=0},fresh=()=>{FL.clearIce?.();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
+const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0};dry=0;LK.renew();SPOT=LK.current()},fresh=()=>{FL.clearIce?.();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
 $('bktb').onclick=()=>{if(!set.free)return bucket();if(G.fight)return;set.free=0;if(!trip)newTrip();fresh()};$('bkt').addEventListener('cancel',e=>{if(trip.done)e.preventDefault()});
 $('bkt').addEventListener('close',()=>{if(!set.free&&trip?.done)bucket()}); // a trip that is over needs a choice
 $('bkta').onclick=()=>{if(trip.done&&early())return;$('bkt').close();if(trip.done){newTrip();fresh()}};
