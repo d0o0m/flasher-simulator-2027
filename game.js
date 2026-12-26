@@ -317,7 +317,7 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
   else if(f.vz<-.06)t=`A mark is climbing off the bottom, now at ${d}. Keep doing that.`;
   else t=f.int<.2?`The mark at ${d} is losing interest. Change the cadence.`:`A fish at ${d} is watching from ${ds(gap)} below.`}
  else if(G.fish.some(f=>buried(f)&&lv(f)>0)&&!set.cone)t='The bottom mark can still hide a fish lying flat on it. Jig to lift it off the bottom.';
- else if(weedy()&&turn(7))t='Thin marks that flicker above the bottom and stay at the same depth are weeds, not fish. Tap What am I seeing? to check.';
+ else if(weedy()&&turn(7))t='Thin marks that flicker above the bottom and stay at the same depth are weeds, not fish. Tap the ? button to check.';
  else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom hide in the bottom mark${SPOT.sl>5?' on this slope':G.b>35?' this deep':''}. Press Beam to split them apart.`;
  else if(!set.cone&&turn(6))t=NARROW();
  else t=G.idle>110?'No marks for a while. Open the lake map and drill somewhere else.':'Only your jig and the bottom. Jig harder to call fish in.';
