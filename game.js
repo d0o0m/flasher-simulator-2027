@@ -17,10 +17,11 @@ const SP={
  burbot:{n:'Burbot',echo:11,len:[16,35],k:3600,call:.7,near:.3,off:[.15,.7],spd:.7,pow:.5}};
 let SPOT={n:'',b:28,mix:{},sum:1,w:0,nb:.3,se:0}; // the hole being fished, from lakes.js
 const LURES=[
- {n:'Tungsten jig and waxworm',echo:-3,fall:3,like:{perch:1.1,gill:1.3,crappie:1.2,walleye:.75,pike:.5,laker:.4,whitefish:1.1,burbot:.6}},
- {n:'Spoon, minnow head',echo:2,fall:2.6,like:{perch:1.15,walleye:1.25,crappie:.8,gill:.5,pike:1.2,laker:1,whitefish:1.1,burbot:1.15}},
- {n:'Gliding minnow',echo:4,fall:3.4,like:{perch:.9,walleye:1.2,crappie:.7,gill:.3,pike:1.2,laker:1.1,whitefish:.8,burbot:.9}},
- {n:'White tube jig',echo:3,fall:4.5,like:{perch:.5,walleye:.8,crappie:.6,gill:.2,pike:1.2,laker:1.4,whitefish:.9,burbot:1.2}}];
+ {n:'Jig and waxworm',echo:-3,fall:3,like:{perch:1.3,gill:1.3,crappie:1.2,walleye:.7,pike:.5,laker:.4,whitefish:1.3,burbot:.6}},
+ {n:'Jigging spoon, minnow head',echo:2,fall:2.6,like:{perch:1.05,walleye:1.3,crappie:.8,gill:.5,pike:1.3,laker:1,whitefish:1,burbot:1.3}},
+ {n:'Lipless crank',echo:5,fall:4.3,like:{perch:.6,walleye:1.1,crappie:.5,gill:.2,pike:1.2,laker:.95,whitefish:.5,burbot:.8}},
+ {n:'White tube jig',echo:3,fall:4.5,like:{perch:.5,walleye:.8,crappie:.6,gill:.2,pike:1.1,laker:1.4,whitefish:.75,burbot:1.1}},
+ {n:'Jig and minnow',echo:1,fall:3.2,like:{perch:1,walleye:1.2,crappie:1.1,gill:.4,pike:.95,laker:.95,whitefish:.9,burbot:1.2}}];
 const holes=[];let set={gain:9,range:0,ir:0,pal:0,cone:1,lite:0,met:0,night:0,snd:1,hint:1,buzz:1,v:4,tip:0,lake:0,seed:0,season:1,time:0,hx:-1,hy:-1,hk:-1,lure:1,hook:26,free:0,tilt:1},log=[],trip=null,best=0;
 // what the unit is doing right now: active key, zoom window top, target cursor, battery readout
 const U={fn:'',fnT:0,zoom:0,zt:0,target:0,tz:0,volt:0,spin:0};FL.U=U;
@@ -407,7 +408,7 @@ new ResizeObserver(lay).observe(rig);new ResizeObserver(lay).observe($('panel'))
 $('tapu').onclick=()=>sheet(open?0:1,0);$('pclose').onclick=()=>{sheet(0);$('tapu').focus({preventScroll:true})};for(const q of[0,1])$('tab'+q).onclick=()=>tab(q);tab(0);
 $('guideb').onclick=()=>$('guide').showModal();$('gclose').onclick=()=>$('guide').close();
 addEventListener('keydown',e=>{if(e.key=='Escape'&&open&&!document.querySelector('dialog[open]'))sheet(0)});
-const opts=(id,a)=>$(id).innerHTML=a.map((o,i)=>`<option value="${i}">${o.n}</option>`).join('');opts('lure',LURES);
+$('lure').innerHTML=[1,4,2,3,0].map(i=>`<option value="${i}">${LURES[i].n}</option>`).join('');
 // a new hole, or new season or time at the same one
 const powerOff=()=>{set.range=0;set.gain=1;set.ir=0;set.cone=1;U.fn='';U.fnT=U.zoom=U.target=U.volt=0;U.spin=-10;buf=null};
 const drill=()=>{FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;powerOff();set.tip=0;newSpot(0,1);sheet(0);grip();ui();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
@@ -532,6 +533,6 @@ function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))|
  const o=d?.set?.gain&&'lite'in d.set?d:{...s,log:s.log||d?.log};
  for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
  if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0};else if(q&&!q.done&&q.t<=0&&Array.isArray(q.b))best=Math.max(best,score(q.b.filter(c=>LIM[c?.id]&&isFinite(c.len))))}title();
- if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',3]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+ if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',4]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
 const H=window.claude?.hot;H?.snapshot?.(()=>({set,log,holes,trip,best}));H?.ready?H.ready(start):start(H?.data);
 }
