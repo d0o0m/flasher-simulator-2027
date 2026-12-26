@@ -18,7 +18,7 @@ const SP={
 let SPOT={n:'',b:28,mix:{},sum:1,w:0,nb:.3,se:0}; // the hole being fished, from lakes.js
 const LURES=[
  {n:'Tungsten jig and waxworm',echo:-3,fall:3,like:{perch:1.1,gill:1.3,crappie:1.2,walleye:.75,pike:.5,laker:.4,whitefish:1.1,burbot:.6}},
- {n:'Spoon, minnow head',echo:2,fall:2.6,like:{perch:1.15,walleye:1.25,crappie:.8,gill:.5,pike:1.1,laker:1,whitefish:1.1,burbot:1.15}},
+ {n:'Spoon, minnow head',echo:2,fall:2.6,like:{perch:1.15,walleye:1.25,crappie:.8,gill:.5,pike:1.2,laker:1,whitefish:1.1,burbot:1.15}},
  {n:'Gliding minnow',echo:4,fall:3.4,like:{perch:.9,walleye:1.2,crappie:.7,gill:.3,pike:1.2,laker:1.1,whitefish:.8,burbot:.9}},
  {n:'White tube jig',echo:3,fall:4.5,like:{perch:.5,walleye:.8,crappie:.6,gill:.2,pike:1.2,laker:1.4,whitefish:.9,burbot:1.2}}];
 const holes=[];let set={gain:9,range:0,ir:0,pal:0,cone:1,lite:0,met:0,night:0,snd:1,hint:1,buzz:1,v:4,tip:0,lake:0,seed:0,season:1,time:0,hx:-1,hy:-1,hk:-1,lure:1,hook:26,free:0,tilt:1},log=[],trip=null,best=0;
