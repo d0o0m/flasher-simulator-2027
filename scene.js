@@ -244,6 +244,48 @@ function deck(t,d,night){const c=el('deckc');if(!c.offsetParent||!el('rig').clas
  bl.intensity=3-1.7*night;B.environmentIntensity=.8-.45*night;bc.aspect=w/h;bc.position.z=h/200/Math.tan(bc.fov*Math.PI/360);bc.updateProjectionMatrix();
  R.toneMappingExposure=.85;R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);R.render(B,bc);const W=Math.round(w*pr),H=Math.round(h*pr);if(c.width!=W||c.height!=H){c.width=W;c.height=H}c.getContext('2d').drawImage(cv,0,cv.height-H,W,H,0,0,W,H)}
 
+/* ---- spinning reel: drawn over the scene in its own corner, where the page puts the Out and In touch areas ---- */
+const Q=new T.Scene(),qc=new T.PerspectiveCamera(20,1,.1,40),qg=new T.Group();Q.environment=S.environment;Q.add(qg);
+{const l=new T.DirectionalLight(0xffe9d2,3.2);l.position.set(-3,5,5);Q.add(l);const m=new T.DirectionalLight(0x9fc4ff,1.4);m.position.set(4,1,2);Q.add(m)}
+const qp=add(Q,new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({transparent:true,toneMapped:false,depthWrite:false}),0,0,-1.2);qp.renderOrder=-1;
+const crank=new T.Group(),knob2=new T.Group(),rotor=new T.Group(),bail=new T.Group(),spool=new T.Group(),dash=[],AY=-.1;
+{const silver=phy({color:0xb4b8bc,metalness:.75,roughness:.36,clearcoat:.5,normalMap:grain,normalScale:new T.Vector2(.08,.08)}),steel=phy({color:0xd6dadd,metalness:1,roughness:.2,clearcoat:.4}),blk=phy({color:0x17191c,roughness:.36,clearcoat:.8,clearcoatRoughness:.2}),rub=phy({color:0x1d1f22,roughness:.62,clearcoat:.15}),dk=phy({color:0x33373b,metalness:.6,roughness:.4}),cork=phy({color:0xb98a57,roughness:.85}),line=phy({color:0xc9d3c4,roughness:.35,clearcoat:.6});
+ for(const m of[silver,steel,blk,line])m.side=T.DoubleSide;
+ // profiles are [radius, distance toward the rod tip]; outlines are traced side on
+ const turn=(p,m,to)=>add(to,new T.LatheGeometry(p.map(q=>new T.Vector2(...q)),72).rotateZ(Math.PI/2),m),slab=(pts,dep,m,z,bv=.045)=>{const c=new T.CatmullRomCurve3(pts.map(([x,y])=>V((x-600)/430,(480-y)/430,0)),true,'centripetal').getPoints(160).map(q=>new T.Vector2(q.x,q.y));return add(qg,new T.ExtrudeGeometry(new T.Shape(c),{depth:dep,bevelEnabled:true,bevelSize:bv,bevelOffset:-bv,bevelThickness:bv,bevelSegments:6}),m,0,0,z-dep/2)};
+ // stem and gearbox, dark rear cover, foot
+ slab([[555,40],[650,40],[622,110],[632,170],[700,240],[775,310],[815,390],[850,480],[838,600],[800,655],[730,650],[680,600],[655,500],[662,370],[622,275],[565,205],[548,120]],.17,silver,0,.055);slab([[775,318],[865,420],[945,545],[925,600],[855,655],[815,650],[846,520],[812,390]],.2,blk,0,.03);
+ add(qg,new T.CapsuleGeometry(.05,.72,10,24).rotateZ(Math.PI/2),silver,0,1.02,0).scale.z=1.7;
+ // rod: blank, cork and the hoods that clamp the foot
+ add(qg,new T.CylinderGeometry(.1,.1,2.2,32).rotateZ(Math.PI/2),cork,1.42,1.13,0);add(qg,new T.CylinderGeometry(.085,.085,.8,32).rotateZ(Math.PI/2),blk,0,1.13,0);add(qg,new T.CylinderGeometry(.05,.062,2,24).rotateZ(Math.PI/2),blk,-1.3,1.13,0);for(const x of[-.36,.34])add(qg,new T.CylinderGeometry(.115,.115,.09,32).rotateZ(Math.PI/2),steel,x,1.11,0);
+ // rotor: a cup with two arms that carry the bail around the spool
+ rotor.position.set(0,AY,0);qg.add(rotor);turn([[.1,-.2],[.28,-.19],[.37,-.12],[.395,.0],[.385,.06],[.35,.06]],blk,rotor);
+ for(const k of[1,-1]){const c=new T.Shape();c.moveTo(.16,.3);c.lineTo(.12,.4);c.quadraticCurveTo(0,.5,-.2,.5);c.lineTo(-.42,.49);c.quadraticCurveTo(-.5,.46,-.42,.43);c.lineTo(-.18,.42);c.quadraticCurveTo(-.02,.41,-.02,.3);c.closePath();const g=new T.ExtrudeGeometry(c,{depth:.13,bevelEnabled:true,bevelSize:.018,bevelThickness:.025,bevelSegments:5,curveSegments:14});g.translate(0,0,-.065);if(k<0)g.rotateX(Math.PI);add(rotor,g,blk);add(rotor,new T.CylinderGeometry(.034,.034,.03,24),steel,-.38,k*.515,0)}
+ bail.position.set(-.38,0,0);rotor.add(bail);{const q=new T.CatmullRomCurve3([V(0,.48,0),V(-.1,.47,.1),V(-.2,.38,.26),V(-.24,.18,.4),V(-.24,-.06,.42),V(-.2,-.3,.33),V(-.1,-.45,.14),V(0,-.48,0)]);add(bail,new T.TubeGeometry(q,60,.018,12),steel)}
+ add(bail,new T.CapsuleGeometry(.036,.1,8,18).rotateZ(1.2),blk,-.05,.475,.04);add(bail,new T.CylinderGeometry(.045,.03,.075,28).rotateX(1.1),steel,-.12,.45,.12);
+ // spool: skirt, line, front lip and drag knob
+ spool.position.set(0,AY,0);qg.add(spool);turn([[.0,.0],[.325,.0],[.33,.02],[.33,.16]],steel,spool);turn([[.332,.16],[.332,.3]],blk,spool);turn([[.33,.3],[.34,.32],[.34,.36],[.25,.37]],steel,spool);
+ const cl=[];for(let i=0;i<=132;i++)cl.push([.264+.009*Math.cos(i/132*11*6.2832),.36+i/132*.24]);turn(cl,line,spool);turn([[.24,.59],[.33,.6],[.355,.62],[.36,.645],[.34,.67],[.27,.69],[.22,.68],[.2,.66]],steel,spool);turn([[.205,.65],[.2,.7],[.17,.725],[0,.73]],rub,spool);{const g=new T.CapsuleGeometry(.045,.26,8,20);add(spool,g,dk,-.745,0,0).scale.x=1.3}
+ // side boss, crank arm and the T knob
+ add(qg,new T.CylinderGeometry(.19,.215,.05,56).rotateX(Math.PI/2),steel,.4,AY+.01,.15);add(qg,new T.CylinderGeometry(.11,.125,.24,40).rotateX(Math.PI/2),blk,.4,AY+.01,.26);for(const[x,y]of[[.24,.2],[.33,-.35]])add(qg,new T.SphereGeometry(.03,20,12),steel,x,y,.135).scale.z=.4;
+ crank.position.set(.4,AY+.01,.4);qg.add(crank);add(crank,new T.SphereGeometry(.105,32,20),silver,0,0,.03).scale.z=.75;
+ const arm=new T.Shape();arm.moveTo(0,-.085);arm.lineTo(.52,-.045);arm.quadraticCurveTo(.58,0,.52,.045);arm.lineTo(0,.085);arm.closePath();const ag=add(crank,new T.ExtrudeGeometry(arm,{depth:.045,bevelEnabled:true,bevelSize:.014,bevelThickness:.018,bevelSegments:5}),silver,0,0,.02);
+ knob2.position.set(.53,0,.06);crank.add(knob2);add(knob2,new T.CylinderGeometry(.035,.035,.2,18).rotateX(Math.PI/2),steel,0,0,.07);add(knob2,new T.CapsuleGeometry(.092,.28,12,30).rotateZ(Math.PI/2),rub,0,0,.2);
+ // line up to the first guide
+ const A=V(-.66,.2,.1),Z=V(-2.1,1.02,0),dir=Z.clone().sub(A),L=dir.length(),rot=new T.Quaternion().setFromUnitVectors(V(0,1,0),dir.clone().normalize()),ln=new T.MeshBasicMaterial({color:0xcfe3ea,transparent:true,opacity:.6}),lb=new T.MeshBasicMaterial({color:0xffffff});
+ const o=add(qg,new T.CylinderGeometry(.009,.009,L,8),ln);o.position.copy(A).addScaledVector(dir,.5);o.quaternion.copy(rot);for(let i=0;i<5;i++){const m=add(qg,new T.CylinderGeometry(.02,.02,.1,8),lb);m.quaternion.copy(rot);dash.push(m)}qg.userData={A,dir}}
+qg.rotation.set(.1,.42,0);
+let qa=-2.2,qv=0,qr=0,qs='',ql=0,qy=0,qh=.1;
+function reel(t,d,night,W,H){const e=el('reel').getBoundingClientRect(),o=st.getBoundingClientRect(),w=e.width,h=e.height,x=e.left-o.left,y=o.bottom-e.bottom;if(w<40||h<40)return;
+ const F=FL.G.fight,run=F&&F.run,ho=FL.hold,go=run?1:ho; // a running fish pulls line off the drag and the handle stops
+ const e1=Math.min(1,d*12);qv+=((ho<0&&!run?-8:0)-qv)*e1;qa+=qv*d;crank.rotation.z=qa;knob2.rotation.z=-qa;
+ // the rotor winds line on, then coasts round to rest with the bail toward you. Letting line out flips the bail open
+ const R1=6.2832;if(qv<-1)qr-=qv*2.1*d;else{const to=Math.ceil(qr/R1-.02)*R1;qr+=(to-qr)*Math.min(1,d*7)}rotor.rotation.x=qr;bail.rotation.y+=((ho>0&&!run?-1.9:0)-bail.rotation.y)*Math.min(1,d*14);if(run)spool.rotation.x+=d*16;
+ ql=(ql+go*d*(run?3.4:1.8)+10)%1;dash.forEach((m,i)=>{m.visible=!!go;m.position.copy(qg.userData.A).addScaledVector(qg.userData.dir,(i/5+ql)%1)});qy=run&&!calm?Math.sin(t*.09)*.012:0;qg.position.y=qh+qy;
+ const k=[w,h,pr].join();if(k!=qs){qs=k;qc.aspect=w/h;qc.fov=20;qc.position.set(0,0,7);qc.updateProjectionMatrix();const f=2*8.2*Math.tan(10*Math.PI/180);qp.scale.set(f*w/h,f,1);
+  const b=Math.min(1.02,w/h*1.05);qg.scale.setScalar(b);qg.position.x=-.03;qp.material.map?.dispose();qp.material.map=canv(Math.round(w*pr),Math.round(h*pr),c=>{c.scale(pr,pr);const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2d373de6');g.addColorStop(1,'#12181cf2');c.fillStyle=g;c.beginPath();c.roundRect(.5,.5,w-1,h-1,12);c.fill();c.strokeStyle='#4a575e';c.stroke()});qp.material.needsUpdate=true}
+ Q.environmentIntensity=.95-.45*night;R.toneMappingExposure=.95;const ac=R.autoClear;R.autoClear=false;R.setViewport(x,y,w,h);R.setScissor(x,y,w,h);R.clearDepth();R.render(Q,qc);R.autoClear=ac}
+
 /* ---- frame ---- */
 const mc=new T.PerspectiveCamera(30,1,.1,200),look=V(),v=V();let size=null,slow=0,frames=0;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;const mid=new T.Object3D();mid.position.set(0,-.1,FZ);head.add(mid);const P={t:0,b:0,r:0,near:0};let first=1;
@@ -272,4 +314,5 @@ FL.draw=(t,d)=>{const W=st.clientWidth,H=st.clientHeight,q0=FL.pad;if(!W||!H||!q
  deck(t,d,q);
  R.toneMappingExposure=.8;R.setViewport(0,0,W,H);R.setScissor(0,0,W,H);R.render(S,mc);
  if(cr){const[x,y,w,h]=cr;under(t,d);uc.aspect=w/h;uc.fov=uc.aspect<.75?58:46;uc.updateProjectionMatrix();R.toneMappingExposure=1.15;R.setClearColor(0x0b1013,1);R.setScissor(x-(up?0:3),y,w+3,h+(up?3:0));R.clear();R.setViewport(x,y,w,h);R.setScissor(x,y,w,h);R.render(U,uc)}
- if(!st.classList.contains('r3d')){st.classList.add('r3d');document.getElementById('panel').classList.add('r3d')}};
+ reel(t,d,q);
+ if(!st.classList.contains('r3d')){document.getElementById('reel').classList.add('r3d');st.classList.add('r3d');document.getElementById('panel').classList.add('r3d')}};

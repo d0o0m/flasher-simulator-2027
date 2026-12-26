@@ -1,6 +1,6 @@
 {
 // what scene.js reads each frame
-const FL=window.FL={get G(){return G},get man(){return man},get cam(){return cam},get SPOT(){return SPOT},drawDial:(...a)=>drawDial(...a),glow:[0,0,0]};
+const FL=window.FL={get G(){return G},get man(){return man},get hold(){return hold},get cam(){return cam},get SPOT(){return SPOT},drawDial:(...a)=>drawDial(...a),glow:[0,0,0]};
 const $=i=>document.getElementById(i),R=Math.random,rnd=(a,b)=>a+R()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const RX=['Off','x1','x2','x4','x10'],RFT=[0,20,40,80,200],RM=[0,10,20,40,100],BEAMS=[['Narrow\n455 kHz',9],['Wide\n240 kHz',19]];
 // each palette: weak, medium, strong
@@ -169,7 +169,7 @@ const IOS=(/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform=='Ma
 const HAP=!!navigator.vibrate||IOS,surf=[];let ticks=[];
 const buzz=p=>{if(!set.buzz)return;if(!IOS){try{navigator.vibrate?.(p)}catch{}return}
  ticks.forEach(clearTimeout);ticks=[];let t=0;(Array.isArray(p)?p:[p]).forEach((d,i)=>{if(i%2==0)for(let k=0;k<Math.max(1,Math.round(d/45));k++)ticks.push(setTimeout(()=>surf.forEach(s=>s.trigger()),t+k*45));t+=d})};
-if(IOS)import('./haptics.js').then(h=>{for(const i of['pad','up','k-range','k-select','d-range','d-select'])surf.push(h.hapticDrag($(i)));document.querySelectorAll('.keys button,.pm button').forEach(b=>h.hapticTrigger(b))}).catch(()=>{});
+if(IOS)import('./haptics.js').then(h=>{for(const i of['pad','up','down','k-range','k-select','d-range','d-select'])surf.push(h.hapticDrag($(i)));document.querySelectorAll('.keys button,.pm button').forEach(b=>h.hapticTrigger(b))}).catch(()=>{});
 
 // one detent. Never cuts into a fish's own pattern
 const click=d=>{if(!set.buzz||G?.fight||G?.fish.some(f=>f.bite||f.nib>0))return;if(IOS)surf.forEach(s=>s.trigger());else try{navigator.vibrate?.(d)}catch{}};
@@ -181,14 +181,14 @@ function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.4
 // letting out the first line: the lure sinks slowly enough to follow on the dial, and fish hold off until it is set
 let told=0;
 function lower(dt){const old=G.z,v=clamp(G.b/10,1.5,7)*LURES[set.lure].fall/3;if(hold)holdT+=dt;
- const go=hold||G.spool;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-4*dt,0);
+ const go=hold;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-4*dt,0);
  G.vz=(G.z-old)/dt;G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));
- if(G.z>=G.b&&old<G.b){G.spool=0;hold=0;G.mud=6;say('On the bottom. Reel up a foot or two so fish can find it.',5)}
+ if(G.z>=G.b&&old<G.b){hold=0;G.mud=6;say('On the bottom. Reel up a foot or two so fish can find it.',5)}
  // they drift through without caring about the lure until it is set
  G.look+=dt;G.next-=dt;if(G.next<0){if(G.fish.length<2)scout();else G.next=5}for(const f of G.fish){f.x+=f.vx*dt;f.z=clamp(f.z+Math.sin(G.look*.7+f.len)*.05*dt,1.5,G.b-.12);if(Math.abs(f.x)>G.b*.15+1)f.gone=1}G.fish=G.fish.filter(f=>!f.gone);
  G.line=set.hook=G.z;if(old!=G.z)hookUi();spoolUi();
  G.still=go||G.z<2?0:G.still+dt;if(G.still>3){G.drop=0;set.hook=G.line=clamp(G.z,1,G.b);ui();save();if(!told){told=1;say(tilt?'Your lure is set. Tip the top of your phone up and down to jig. Bigger, quicker strokes call fish in.':'Your lure is set. Slide the rod grip up and down to jig. Bigger, quicker strokes call fish in.',7)}}}
-const spoolUi=()=>{const t=G.drop&&G.spool?'Stop':'Let out';if($('down').textContent!=t)$('down').textContent=t;$('down').classList.toggle('cue',!!G.drop&&!G.z&&!off()&&rangeFt(G.b)>=G.b&&!tooLong()&&set.gain>=wantGain())};
+const spoolUi=()=>{$('down').classList.toggle('cue',!!G.drop&&!G.z&&!off()&&rangeFt(G.b)>=G.b&&!tooLong()&&set.gain>=wantGain())};
 const tooLong=()=>rangeFt(G.b)>(set.met?RM.map(v=>v*M):RFT).find((v,i)=>i&&v>=G.b*1.05);
 // the lowest gain that shows this lure all the way to the bottom
 const wantGain=()=>clamp(Math.ceil((3-LURES[set.lure].echo-common(G.b,{...set,gain:0}))/1.76),2,16);
@@ -247,7 +247,7 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES
   const oz=f.z;f.z=clamp(f.z+clamp(tz-f.z,-sp*dt,sp*1.2*dt),1.5,G.b-.12);f.vz=(f.z-oz)/dt}
  G.fish=G.fish.filter(f=>!f.gone);G.bend+=(load-G.bend)*Math.min(1,dt*14)}
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
- if(f){buzz(200);f.nib=0;G.fight={f,ten:.5,over:0,slack:0,run:0,runT:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
+ if(f){buzz(200);f.nib=0;acted=1;G.fight={f,ten:.5,over:0,slack:0,run:0,runT:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
  else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the rod tip to load up.':'Nothing there. Wait for a mark to slide up into your jig.')}}
 function fight(dt){const F=G.fight,f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]);
  F.runT-=dt;if(F.runT<0){F.run=F.run?0:1;F.runT=F.run?rnd(.7,1.8):rnd(1.2,3);if(F.run)tone(300,.25)}
@@ -268,7 +268,7 @@ const NARROW=()=>`Narrow beam sees fish tight to bottom, but only covers ${ds(ac
 let tip={k:'',t:'',till:0,hot:0},acted=0;
 function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.fish.find(f=>f.bite),jl=LURES[set.lure].echo+common(G.z,set);
  const LEAN=11,lv=f=>f.e+common(f.z,set)-beam(f.x,f.z,set),dz=dead(G.b,SPOT.sl,set.cone),buried=f=>f.z>G.b-dz-.05,turn=s=>performance.now()/1000%14<s,seen=G.fish.filter(f=>lv(f)>0&&f.z<Rg&&!buried(f)).sort((a,b)=>(b.st=='look')-(a.st=='look')||lv(b)-lv(a)),f=seen[0];
- if(G.fight){t=G.fight.run?'It is running. Let off.':'Hold Reel and bring it up.';hot=G.fight.run}
+ if(G.fight){t=G.fight.run?'It is running. Let go of the reel.':'Hold In on the reel to bring it up.';hot=G.fight.run}
  else if(bite&&set.hint){t='Rod tip is loading. Set the hook!';hot=1}
  else if(set.hint&&G.fish.some(f=>f.nib>0)){t='Nibble. Wait for the tip to load up.';hot=1}
  else if(G.noteT>0&&G.note)t=G.note;
@@ -276,9 +276,9 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
  else if(off())t='Your flasher is off. Turn the Range dial up to switch it on.';
  else if(G.drop&&Rg>=G.b&&tooLong())t='The range is too long, so everything is squeezed at the top. Turn the Range dial down until the bottom sits near the end.';
  else if(G.drop&&Rg>=G.b&&set.gain<wantGain()&&(!G.z||jl<4))t=`Gain is too low to show your lure${G.z?' at this depth':' down there'}. Press Gain, then turn Select up to about ${wantGain()}.`;
- else if(G.drop&&Rg>=G.b&&!G.z){if(f)G.saw=1;t=f?`${seen.length>1?'Marks':'A mark'} at ${ds(f.z)}${G.b-f.z<4?', near bottom':''}. Fish are here. Tap Let out to drop your lure.`:G.look>8&&set.cone&&!G.nar?`Nothing showing yet. Fish within ${ds(dz,1)} of bottom are hidden inside the bottom mark on the wide beam. Press Beam to switch to the narrow one and check.`:G.look>8&&!set.cone&&turn(7)?NARROW():G.look<20?'Look for marks above the bottom. Fish show as a separate line. Tap Let out when you want to drop.':G.saw?'That fish moved off. Drop your lure to call it back, or drill somewhere else.':'No fish under this hole. Tap the lake name up top and drill a new one, or drop your lure and wait.'}
- else if(G.drop&&Rg>=G.b&&(G.spool||hold>0))t=G.z<4?'Sinking. It will show once it drops out of the red surface clutter.':G.b-G.z<4?'Almost there. Tap Stop a foot or two off the bottom.':`That moving line is your lure, at ${ds(G.z)}. Bottom is ${ds(G.b)}.`;
- else if(G.drop&&Rg>=G.b)t=`Stopped at ${ds(G.z,1)}. Tap Let out to keep going, or leave it there to start fishing.`;
+ else if(G.drop&&Rg>=G.b&&!G.z){if(f)G.saw=1;t=f?`${seen.length>1?'Marks':'A mark'} at ${ds(f.z)}${G.b-f.z<4?', near bottom':''}. Fish are here. Hold Out on the reel to drop your lure.`:G.look>8&&set.cone&&!G.nar?`Nothing showing yet. Fish within ${ds(dz,1)} of bottom are hidden inside the bottom mark on the wide beam. Press Beam to switch to the narrow one and check.`:G.look>8&&!set.cone&&turn(7)?NARROW():G.look<20?'Look for marks above the bottom. Fish show as a separate line. Hold Out on the reel when you want to drop.':G.saw?'That fish moved off. Drop your lure to call it back, or drill somewhere else.':'No fish under this hole. Tap the lake name up top and drill a new one, or drop your lure and wait.'}
+ else if(G.drop&&Rg>=G.b&&hold>0)t=G.z<4?'Sinking. It will show once it drops out of the red surface clutter.':G.b-G.z<4?'Almost there. Let go a foot or two off the bottom.':`That moving line is your lure, at ${ds(G.z)}. Bottom is ${ds(G.b)}.`;
+ else if(G.drop&&Rg>=G.b)t=`Stopped at ${ds(G.z,1)}. Hold Out to keep going, or leave it there to start fishing.`;
  else if(G.drop&&Rg<G.b)t=`You drilled in ${ds(G.b)} of water, but the dial only reads to ${ds(Rg)}. Turn the Range dial up until the bottom shows.`;
  else if(Rg<G.b)t='No bottom on the dial. Turn the Range dial up until you see a thick red band.';
  else if(G.nb&&set.ir<G.nb.k)t='Marks sweeping around the dial are another angler\'s sonar. Press Noise, then turn Select up until they clear.';
@@ -305,8 +305,8 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
  if($('msg').textContent!==t)$('msg').textContent=t;$('coach').className=hot?'hot':''}
 
 // light up the control the tip is talking about
-function cue(t){const on=/Press Beam/.test(t)?'key-beam':/Press Noise/.test(t)?U.fn=='noise'?'select-up':'key-noise':/Press Gain/.test(t)?U.fn=='gain'?'select-up':'key-gain':/gain down/.test(t)?U.fn=='gain'?'select-dn':'key-gain':/Range dial up/.test(t)?'range-up':/Range dial down/.test(t)?'range-dn':'';
- for(const k of['key-beam','key-noise','key-gain','select-up','select-dn','range-up','range-dn'])$(k).classList.toggle('tip',k==on)}
+function cue(t){const on=/Press Beam/.test(t)?'key-beam':/Press Noise/.test(t)?U.fn=='noise'?'select-up':'key-noise':/Press Gain/.test(t)?U.fn=='gain'?'select-up':'key-gain':/gain down/.test(t)?U.fn=='gain'?'select-dn':'key-gain':/Range dial up/.test(t)?'range-up':/Range dial down/.test(t)?'range-dn':/[Hh]old(ing)? Out/.test(t)?'down':/Hold In|Reel up/.test(t)?'up':'';
+ for(const k of['key-beam','key-noise','key-gain','select-up','select-dn','range-up','range-dn','up','down'])$(k).classList.toggle('tip',k==on)}
 /* ---------- controls ---------- */
 // the two dials: Range has five stops, Select turns freely and works on whichever key is active
 const wake=()=>{U.fnT=9;buf=null;ui()};
@@ -382,21 +382,21 @@ const powerOff=()=>{set.range=0;set.gain=1;set.ir=0;set.cone=1;U.fn='';U.fnT=U.z
 const drill=()=>{FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;powerOff();set.tip=0;newSpot(0,1);sheet(0);grip();ui();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
 LK.init(set,holes,{save:()=>save(),drill,cond(){SPOT=LK.current();set.night=set.time==2?1:0;ui();save()}});$('spot').onclick=()=>LK.open();
 $('lure').onchange=e=>{set.lure=+e.target.value;save()};
-// first drop: tap Let out to open the spool, tap again to stop it, or hold to pay line out by hand
-function press(d){if(hold===d)return;if(G.drop){const run=G.spool;G.spool=0;if(d>0&&run)return spoolUi()}hold=d;holdT=0;if(G.drop)return;if(!G.fight){set.hook=clamp(set.hook+d*.25,1,G.b);ui()}}
-const rel=()=>{if(hold){if(G.drop&&hold>0&&holdT<.3)G.spool=1;hold=0;save()}};
+// the reel: hold the spool side and the bail opens, so line falls until you let go, hold the handle and it winds in
+function press(d){if(hold===d)return;hold=d;holdT=0;acted=1;if(d>0||G.fight)G.noteT=0;if(G.drop)return;if(!G.fight){set.hook=clamp(set.hook+d*.25,1,G.b);ui()}}
+const rel=()=>{if(!hold)return;if(G.drop&&hold>0&&holdT<.4&&G.z<3)say('Keep holding Out. The lure drops until you let go.',4);hold=0;save()};
 for(const[i,d]of[['up',-1],['down',1]]){const b=$(i);b.onpointerdown=e=>{if(e.pointerType=='mouse')b.setPointerCapture(e.pointerId);press(d)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=rel;b.oncontextmenu=e=>e.preventDefault();
  b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat)press(d)}};b.onkeyup=rel;b.onblur=rel}
 $('set').onpointerdown=e=>{e.preventDefault();strike()};$('set').onclick=e=>{if(!e.detail)strike()};
 // the grip: slide to jig, flick up to set the hook, hold to reel once a fish is on
 let tilt=0;
 function grip(){const t=G?.fight?['Hold to reel','Let go when it runs']:tilt?['Keep your thumb here','Tip the phone to jig']:['Rod grip','Slide to jig, flick up to set'];$('gript').textContent=t[0];$('gripd').textContent=t[1]}
-{const p=$('pad');let y=null,h=[];
- p.onpointerdown=e=>{y=e.clientY;h=[[e.timeStamp,y]];if(e.pointerType=='mouse')p.setPointerCapture(e.pointerId);p.classList.add('on');if(G.fight)press(-1)};
+{const p=$('pad');let y=null,h=[],own=0;const wind=()=>{own=1;press(-1)};
+ p.onpointerdown=e=>{y=e.clientY;h=[[e.timeStamp,y]];if(e.pointerType=='mouse')p.setPointerCapture(e.pointerId);p.classList.add('on');if(G.fight)wind()};
  p.onpointermove=e=>{if(y==null||G.fight)return;h.push([e.timeStamp,e.clientY]);while(h.length>2&&e.timeStamp-h[0][0]>110)h.shift();
   const up=h[0][1]-e.clientY,dt=(e.timeStamp-h[0][0])/1000;if(!tilt)man=clamp((y-e.clientY)/45,-1,2.5);
-  if(up>32&&up/Math.max(dt,.016)>340&&G.fish.some(f=>f.bite||f.nib>0)){strike();if(G.fight)press(-1)}};
- p.onpointerup=p.onpointercancel=()=>{if(y==null)return;y=null;if(!tilt)man=0;rel();p.classList.remove('on')};p.oncontextmenu=e=>e.preventDefault()}
+  if(up>32&&up/Math.max(dt,.016)>340&&G.fish.some(f=>f.bite||f.nib>0)){strike();if(G.fight)wind()}};
+ p.onpointerup=p.onpointercancel=()=>{if(y==null)return;y=null;if(!tilt)man=0;if(own){own=0;rel()}p.classList.remove('on')};p.oncontextmenu=e=>e.preventDefault()}
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||splash||e.target.tagName=='SELECT'||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(e.repeat)return;if(k=='w')press(-1);if(k=='s')press(1);if(k=='j')snap=1;if(k=='f')strike()});
 addEventListener('keyup',e=>{if('ws'.includes(e.key.toLowerCase()))rel()});addEventListener('blur',rel);
 // only a fish you keep ends up on the snow; Escape counts as letting it go
