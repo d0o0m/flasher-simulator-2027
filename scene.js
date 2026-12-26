@@ -127,8 +127,8 @@ const paint=x=>{const X=a=>(a+PW/2)*K,Y=b=>(PQ/2-b)*K,W=PW*K,H=PQ*K,u=K/480;let 
  // tapering arc beside the Selection dial
  x.strokeStyle='#f3f4f4';for(let a=-125;a<2;a+=1){const q=(a-90)*Math.PI/180,k=(a+125)/127;x.lineWidth=(3+k*26)*u;x.beginPath();x.arc(X(SX),Y(SY),(.268+k*.012)*K,q,q+.022);x.stroke()}
  x.shadowColor='#000a';x.shadowBlur=2*u;x.shadowOffsetY=1.5*u;x.fillStyle=x.strokeStyle='#f6f7f7';x.textAlign='center';x.textBaseline='middle';const f=(t,a,b,z,al='center')=>{x.textAlign=al;x.font=`700 ${z*K}px "Barlow Condensed",sans-serif`;x.fillText(t,X(a),Y(b))};
- ['A','x1','x2','x4','x10'].forEach((t,j)=>{const a=(230+j*27.7)*Math.PI/180;f(t,QX+Math.sin(a)*.285,QY+Math.cos(a)*.285,.1)});
- f('RANGE | OFF',1.2,-1.228,.074);f('ICE FLASHER',.68,-1.205,.13);
+ ['OFF','x1','x2','x4','x10'].forEach((t,j)=>{const a=(230+j*27.7)*Math.PI/180;f(t,QX+Math.sin(a)*.285,QY+Math.cos(a)*.285,j?.1:.08)});
+ f('RANGE',1.2,-1.228,.074);f('ICE FLASHER',.68,-1.205,.13);
  // what holding a key does: backlight, feet or meters, battery
  x.save();x.translate(X(1.155),Y(.365));x.scale(u*1.15,u*1.15);x.lineWidth=4;x.beginPath();x.arc(0,0,9,0,7);x.fill();for(let i=0;i<8;i++){const a=i*.785;x.beginPath();x.moveTo(Math.cos(a)*14,Math.sin(a)*14);x.lineTo(Math.cos(a)*23,Math.sin(a)*23);x.stroke()}x.restore();
  f('ft',1.155,.078,.08);f('m',1.155,-.02,.08);x.fillRect(X(1.155)-20*u,Y(.032),40*u,3*u);
