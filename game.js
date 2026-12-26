@@ -162,7 +162,7 @@ const CLIMB={perch:[1.5,5],walleye:[2.5,9],pike:[4,14],whitefish:[2,6],burbot:[.
 // some fish never study the lure. They see it working, come up flat out and hit it: chance per fish, top speed in ft a second, how far off they will start a run
 const HOT={laker:[.32,13,28],pike:[.28,14,18],walleye:[.05,8,9]};
 // seconds with a line down and nothing hooked. After two minutes without a first fish they show up sooner and get less fussy, so a trip rarely ends empty
-let dry=0;const luck=()=>trip&&!trip.b.length||set.free?clamp((dry-120)/150,0,1.5):clamp((dry-200)/300,0,.6);
+let dry=0;const luck=()=>trip&&!trip.b.length?clamp((dry-120)/150,0,1.5):clamp((dry-200)/300,0,.6);
 function spawn(){const s=SPOT,ids=Object.keys(s.mix);if(!ids.length)return;let u=R()*s.sum,id=ids[0];for(const k of ids){id=k;if((u-=s.mix[k])<0)break}
  const p=SP[id],q=R(),len=p.len[0]+(p.len[1]-p.len[0])*q*q*.9+R(),side=R()<.5?-1:1;let off=rnd(...p.off);
  // lake trout cruise well up under the ice; in midwinter big perch sometimes suspend, and pike hang above bottom
@@ -449,9 +449,8 @@ $('card').addEventListener('cancel',e=>e.preventDefault());$('card').addEventLis
 const row=(a,b,cl)=>{const l=document.createElement('li'),x=document.createElement('span'),y=document.createElement('b');x.textContent=a;y.textContent=b;if(cl)l.className=cl;l.append(x,y);return l};
 // how each kept fish stands in the bucket, tail up: turn, shift across, shift down
 const LIE=[[82,-8,0],[104,26,8],[72,-36,10],[96,9,22],[88,-22,26]],FROW=['walleye','perch','pike','laker','whitefish','burbot'];let inb='';
-function chip(){const on=scoring(),b=$('bktb');b.hidden=!on&&!set.free;b.classList.toggle('free',!!set.free);const n=on?trip.b.length:0;
- if(set.free){$('bktt').textContent='';$('bktn').textContent=trip?'Resume trip':'Start a trip';b.classList.remove('low');b.setAttribute('aria-label',$('bktn').textContent)}
- else if(on){$('bktn').textContent=`${n} of ${SLOTS}`;$('bktt').textContent=mmss(trip.t);b.classList.toggle('low',trip.t<=60);b.setAttribute('aria-label',`Your bucket: ${n} of ${SLOTS} fish. Open it`)}
+function chip(){const on=scoring(),b=$('bktb');b.hidden=!on;const n=on?trip.b.length:0;
+ if(on){$('bktn').textContent=`${n} of ${SLOTS}`;$('bktt').textContent=mmss(trip.t);b.classList.toggle('low',trip.t<=60);b.setAttribute('aria-label',`Your bucket: ${n} of ${SLOTS} fish. Open it`)}
  const k=on?trip.b.map(c=>c.id).join():'';if(k!=inb){inb=k;$('bktf').innerHTML=on?trip.b.map((c,i)=>{const[a,x,y]=LIE[i%LIE.length];return`<i style="background-position:0 ${FROW.indexOf(c.id)*20}%;transform:translate(${x}%,${y}%) rotate(${a}deg);z-index:${i}"></i>`}).join(''):''}}
 // a small picture of each kept fish, taken once with the catch camera
 const pics={},pic=c=>{if(!FL.portrait)return null;return pics[c.id+c.len]??=(()=>{const a=document.createElement('canvas'),b=document.createElement('canvas');FL.portrait(c.id,c.len,a);b.width=216;b.height=120;b.getContext('2d').drawImage(a,a.width*.1,a.height*.1,a.width*.8,a.height*.8,0,0,216,120);return b})()};
@@ -494,13 +493,13 @@ $('seeb').onclick=see;$('seex').onclick=()=>$('see').close();
 function bucket(){const d=trip.done,b=trip.b,u=$('bktl'),n=score(b);u.textContent='';for(const c of b){const l=row(`${SP[c.id].n}, ${c.len} in`,points(c.id,c.len),'f'),p=pic(c);if(p)l.prepend(p);u.append(l)}for(let i=b.length;i<SLOTS;i++)u.append(row('Empty','','none'));if(b.length)u.append(row(`${kinds(b)} ${kinds(b)>1?'different species':'species'}`,'+'+BONUS*kinds(b),'sum'));
  $('bkth').textContent=!d?'Your bucket':b.length>=SLOTS?'Bucket full':trip.t<=0?'Time is up':'Trip over';$('bkts').textContent=n+(n==1?' point':' points');
  const was=d?trip.was:best;$('bktm').textContent=d?!n?'No fish kept this time.':n>was?was?`New high score! You beat ${was}.`:'That is your first high score. Try to beat it.':n==was?'You matched your high score.':`High score: ${was}. You were ${was-n} short.`:`${mmss(trip.t)} left. ${best?`High score to beat: ${best}.`:'No high score yet.'} Fish in the bucket stay in the bucket.`;
- $('bktm').classList.toggle('win',!!d&&n>was);$('bkta').textContent=d?'New trip':'Keep fishing';$('bktz').textContent=d?'Free fishing':'End trip now';$('bktz').dataset.sure='';if(!$('bkt').open)pop('bkt')}
+ $('bktm').classList.toggle('win',!!d&&n>was);$('bkta').textContent=d?'New trip':'Keep fishing';$('bktz').hidden=!!d;$('bktz').textContent='End trip now';$('bktz').dataset.sure='';if(!$('bkt').open)pop('bkt')}
 function finish(){if(trip.done)return;const n=score(trip.b);trip.done=1;trip.was=best;best=Math.max(best,n);hold=0;save();chip();title();bucket()}
 const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0};dry=0;LK.renew();SPOT=LK.current()},fresh=()=>{FL.clearIce?.();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
-$('bktb').onclick=()=>{if(!set.free)return bucket();if(G.fight)return;set.free=0;if(!trip)newTrip();fresh()};$('bkt').addEventListener('cancel',e=>{if(trip.done)e.preventDefault()});
+$('bktb').onclick=()=>{if(!set.free)bucket()};$('bkt').addEventListener('cancel',e=>{if(trip.done)e.preventDefault()});
 $('bkt').addEventListener('close',()=>{if(!set.free&&trip?.done)bucket()}); // a trip that is over needs a choice
 $('bkta').onclick=()=>{if(trip.done&&early())return;$('bkt').close();if(trip.done){newTrip();fresh()}};
-$('bktz').onclick=e=>{if(trip.done){if(early())return;$('bkt').close();set.free=1;trip=null;title();fresh()}else if(e.target.dataset.sure){finish()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to end'}};
+$('bktz').onclick=e=>{if(e.target.dataset.sure){finish()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to end'}};
 // what the title screen offers: a new trip, or the one left unfinished
 function title(){const on=trip&&!trip.done;$('play').textContent=on?`Resume trip, ${mmss(trip.t)} left`:'Start fishing';$('hs').textContent=best?`High score ${best}`:'';$('hs').hidden=!best}
 {const T=$('hlim'),cell=(r,t,h)=>{const c=document.createElement(h?'th':'td');c.textContent=t;r.append(c)},WHERE={perch:'Prairie, valley',walleye:'All lakes',pike:'All lakes',laker:'Northern',whitefish:'Deeper lakes',burbot:'Deeper lakes, best at night'};
@@ -536,18 +535,19 @@ const ro=new ResizeObserver(strips);ro.observe($('reads'));
 function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;{const m=splash||$('mapd').open;SND.music(m&&tune?1:0,!m||tune)}if(!splash&&!document.querySelector('dialog[open]')){step(dt);SND.tick(dt,man+G.pat,document.querySelector('dialog[open]')?0:ringing())}else SND.tick(dt,man+G.pat,0);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
 // title screen: the game waits underneath until it is tapped away
 let splash=1,onplay,tune=0;rig.inert=true;
+// free means no clock and no bucket. Only the guided lesson plays that way
 const go=(free,then=onplay)=>{if(!splash)return;splash=0;SND.set(set.snd);if(set.tilt&&navigator.maxTouchPoints)FL.tilt.begin(1);awake();set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');then?.()};
 // phones hold sound back until a touch, so the title screen opens muted and the speaker starts the music. The speaker is for the music and
 // the breeze behind it on the title and the map. The bell, clicks and auger follow Sound under Options
 const mute=()=>document.querySelectorAll('.spk').forEach(b=>{const v=tune&&set.snd;b.setAttribute('aria-pressed',!v);b.setAttribute('aria-label',v?'Stop the music':'Play the music')});
 document.querySelectorAll('.spk').forEach(b=>b.onclick=()=>{tune=tune&&set.snd?0:1;if(tune){set.snd=1;SND.set(1);ui();save()}mute()});
-$('play').onclick=()=>go();$('freeb').onclick=()=>go(1);const how=()=>{$('hplay').parentNode.hidden=!splash;$('how').showModal();$('how').querySelector('.hbody').scrollTop=0};
+$('play').onclick=()=>go();const how=()=>{$('hplay').parentNode.hidden=!splash;$('how').showModal();$('how').querySelector('.hbody').scrollTop=0};
 $('howb').onclick=$('ghow').onclick=how;document.querySelectorAll('.scr').forEach(s=>{const b=[...s.querySelectorAll('.shot button')],l=s.querySelectorAll('li'),c=s.querySelector('.cap');b.forEach((q,i)=>q.onclick=()=>{b.forEach(o=>o.setAttribute('aria-pressed',o==q));c.innerHTML='<span>'+l[i].innerHTML+'</span>'})});$('hclose').onclick=()=>$('how').close();$('hplay').onclick=()=>{$('how').close();go()};
 function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))||{log:JSON.parse(localStorage.getItem('flasher-v1'))?.log}}catch{}if(s.set&&!('lite'in s.set))s.set.pal=0; // open on the palette most people know the unit by
  const o=d?.set?.gain&&'lite'in d.set?d:{...s,log:s.log||d?.log};
  for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
  if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0};else if(q&&!q.done&&q.t<=0&&Array.isArray(q.b))best=Math.max(best,score(q.b.filter(c=>LIM[c?.id]&&isFinite(c.len))))}title();
- if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',4]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+ if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',4]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;set.free=0;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
 /* the guided lesson in tutorial.js plays in the real game. It borrows everything, saves nothing, and puts it all back at the end */
 {const L=FL.lesson;let kept;
  L.begin=then=>{save();kept=JSON.stringify({set,log,holes,trip,best});L.on=1;LK.shut();for(const d of document.querySelectorAll('dialog[open]'))d.close();trip=null;set.free=1;set.alert=1;set.lure=1;set.met=set.pal=0;hold=0;cam=0;$('cam').setAttribute('aria-pressed',false);

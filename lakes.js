@@ -26,7 +26,7 @@ function make(L){
  const bumps=[];for(let i=0;i<7;i++)bumps.push({x:(q(10+i)-.5)*1.9,y:(q(20+i)-.5)*1.15,r:.06+.09*q(30+i),a:(i<5?1:-1)*(.35+.4*q(40+i))});
  for(let j=0;j<H;j++)for(let i=0;i<W;i++){const u=(i/W-.5)*2.667,w=(j/H-.5)*2,n=f(u*1.5+5,w*1.5+3);let s,p;
   if(L.type=='prairie'){const r=Math.hypot(u/1.22,w/.84);s=1-r+(n-.5)*1.15;p=Math.min(1,s*2.1);p=1-(1-clamp(p,0,1))**1.7;p*=.86+.28*f(u*2.4+30,w*2.4,3)}
-  else if(L.type=='valley'){const c=.4*Math.sin(u*2.2+ph)+.13*Math.sin(u*5.1+ph*2),wd=.2+.16*v(u*2+8,3)+.09*(u+1.3);s=1-Math.abs(w-c)/wd*.95+(f(u*2.7+2,w*2.7)-.5)*1.7;s-=ss(-1.0,-1.3,u)*2;p=clamp(s,0,1.3)/1.3;p=(p<.5?p*.9:.45+(p-.5)*1.1+.0)*(.38+.62*clamp((u+1.2)/2.2,0,1))}
+  else if(L.type=='valley'){const c=.4*Math.sin(u*2.2+ph)+.13*Math.sin(u*5.1+ph*2),wd=.2+.16*v(u*2+8,3)+.09*(u+1.3);s=1-Math.abs(w-c)/wd*.95+(f(u*2.7+2,w*2.7)-.5)*1.7;if(u>1.12)s=-1;s-=ss(-1.0,-1.3,u)*2;p=clamp(s,0,1.3)/1.3;p=(p<.5?p*.9:.45+(p-.5)*1.1+.0)*(.38+.62*clamp((u+1.2)/2.2,0,1))}
   else{const x=u+.5*(f(u*1.3,w*1.3+40)-.5),y=w+.5*(f(u*1.3+60,w*1.3)-.5),r=Math.hypot(x/1.2,y/.86);s=1-r+(f(u*2.3+1,w*2.3)-.5)*1.7;p=clamp(s,0,1.2)/1.2;p=p**1.05*(.45+1.1*f(u*2.1+11,w*2.1,4))}
   s-=ss(.72,1.1,(Math.abs(u/1.333)**2.6+Math.abs(w)**2.6)**(1/2.6)+(f(u*1.7+70,w*1.7+70,4)-.5)*.75)*2;if(i<3||j<3||i>W-4||j>H-4)s=-1;
   if(s<=0){D[j*W+i]=0;continue}
@@ -64,7 +64,7 @@ function spot(L,x,y,se,ti){const q=info(L,x,y),mix={};let sum=0;for(const sp of 
 
 /* ---------- map ---------- */
 const $=i=>document.getElementById(i),A=['Heron','Moosejaw','Antler','Cutbank','Birch','Whitecap','Loon','Buffalo','Chokecherry','Magpie','Willow','Stony','Coyote','Snowbird','Kettle','Sandhill','Tamarack','Coulee','Badger','Muskeg','Poplar','Lonepine','Driftwood','Greywolf','Sagebrush','Pelican','Saskatoon','Wapiti'];
-let set,holes=[],L,cache={},pt=null,target='',view={k:1,x:W/2,y:H/2},cbs,raster,lines,tint,bs=1,done=0;let box=[0,W,0,H];const PAD=90,PX=70,RIM=56; // land drawn around the grid, and the strip on the right kept clear for the map buttons
+let set,holes=[],L,cache={},pt=null,target='',view={k:1,x:W/2,y:H/2},cbs,raster,lines,tint,bs=1,done=0;let box=[0,W,0,H],dam=null;const PAD=90,PX=70,RIM=56; // land drawn around the grid, and the strip on the right kept clear for the map buttons
 const cur=()=>{const s=bs,N=noise(s),q=k=>N.v(k*3.7+.5,7.5),t=['prairie','shield','valley'][s%3],m=Math.round(t=='prairie'?18+q(2)*22:t=='valley'?36+q(3)*44:55+q(4)*65);return{n:A[(Math.imul(s,2654435761)>>>8)%A.length]+(t=='valley'?' Reservoir':' Lake'),type:t,max:m,seed:s,d:`${{prairie:'Prairie lake',shield:'Northern lake',valley:'Flooded valley'}[t]}, ${m} ft max`}};
 const lake=()=>{const c=cur(),k=c.seed+c.type;return cache[k]??=make(c)};
 const holds=c=>HAS[c.type].filter(q=>c.max>40||!['laker','whitefish','burbot'].includes(q));
@@ -73,7 +73,10 @@ const key=()=>'R'+bs,// lakes are dealt like cards, so every kind turns up: 0 pr
 let deck=[];
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),RAMP=[[226,241,243],[168,212,226],[94,164,199],[41,107,156],[17,58,104],[9,32,66]];
 function build(){L=lake();const bx=[W,0,H,0];for(let a=0;a<W*H;a++)if(L.D[a]){const i=a%W,j=a/W|0;bx[0]=Math.min(bx[0],i);bx[1]=Math.max(bx[1],i);bx[2]=Math.min(bx[2],j);bx[3]=Math.max(bx[3],j)}
- box=bx;view={k:1,x:(bx[0]+bx[1])/2,y:(bx[2]+bx[3])/2};
+ box=bx;
+ // a flooded valley ends at its dam: the straight wall on the right
+ dam=null;if(L.type=='valley'){const i=202;let a=-1;for(let j=0;j<=H;j++){const wet=j<H&&L.D[j*W+i]>0;if(wet&&a<0)a=j;if(!wet&&a>=0){if(j-a>5&&(!dam||j-a>dam[1]-dam[0]))dam=[a,j];a=-1}}}
+ view={k:1,x:(bx[0]+bx[1])/2,y:(bx[2]+bx[3])/2};
  const K=4,c=document.createElement('canvas');c.width=(W+2*PX)*K;c.height=(H+2*PAD)*K;const x=c.getContext('2d'),im=x.createImageData(c.width,c.height),o=im.data,step=L.max>70?10:L.max>36?5:3;L.step=step;
  for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++){const X=i/K-PX,Y=j/K-PAD;if((X<0||X>W||Y<-9||Y>H+9)&&(i&1||j&1)){const a=(j*c.width+i)*4,b=((j&~1)*c.width+(i&~1))*4;o[a]=o[b];o[a+1]=o[b+1];o[a+2]=o[b+2];o[a+3]=255;continue}const d=Y<0||Y>H-2?0:at(L.D,X,Y),dx=at(L.D,X+1,Y)-at(L.D,X-1,Y),dy=at(L.D,X,Y+1)-at(L.D,X,Y-1);let r;
   if(d>.3){const t=clamp(Math.floor(d/step)*step/L.max,0,1)*5,k=Math.min(4,t|0),sh=1+clamp((dx+dy)*1.6/L.max,-.13,.13);r=lerp(RAMP[k],RAMP[k+1],t-k).map(v=>v*sh)}
@@ -100,6 +103,7 @@ function draw(){const c=cv(),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h
  const S=(a,b)=>[(a-view.x)*s+mx,(b-view.y)*s+h/2],put=[];x.font='700 14px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';x.lineJoin='round';
  for(const l of[...lines].reverse())if(l.lv&&(l.lv%maj==0||view.k>1.6))for(let i=0;i<l.mids.length;i+=5){const m=l.mids[i],[a,b]=S(m[0],m[1]);if(a<16||b<14||a>w-16||b>h-14)continue;if(put.some(q=>Math.hypot(q[0]-a,q[1]-b)<(q[2]==l.lv?150:34)))continue;put.push([a,b,l.lv]);let g=m[2];if(g>1.571)g-=3.1416;if(g<-1.571)g+=3.1416;const dk=l.lv/L.max>.5;
   x.save();x.translate(a,b);x.rotate(g);x.lineWidth=3.5;x.strokeStyle=dk?'#14406b':'#cfe6ee';x.strokeText(l.lv,0,0);x.fillStyle=dk?'#eef8fc':'#0f3350';x.fillText(l.lv,0,0);x.restore()}
+ if(dam){const[a,b]=S(203,dam[0]-2.5),[,e]=S(203,dam[1]+2.5);x.lineCap='butt';for(const[c,l]of[['#26323a',9],['#c3cbd0',6]]){const o=l==9?1.5:0;x.strokeStyle=c;x.lineWidth=l;x.beginPath();x.moveTo(a+2,b-o);x.lineTo(a+2,e+o);x.stroke()}const y=e+13<h-6?e+13:b-13;x.lineWidth=3.5;x.strokeStyle='#f4efe0';x.strokeText('Dam',a,y);x.fillStyle='#12242e';x.fillText('Dam',a,y)}
  // holes already drilled
  for(const q of holes.filter(q=>q.k==key())){const[a,b]=S(q.x,q.y);x.beginPath();x.arc(a,b,6,0,7);x.fillStyle='#0b1a22';x.fill();x.lineWidth=2.5;x.strokeStyle='#fff';x.stroke();if(q.c){x.fillStyle='#fff';x.strokeStyle='#0b1a22';x.lineWidth=3;x.strokeText(q.c,a+14,b);x.fillText(q.c,a+14,b)}}
  if(pt){const[a,b]=S(pt.x,pt.y);x.strokeStyle='#fff';x.lineWidth=6;const cr=()=>{x.beginPath();x.arc(a,b,13,0,7);for(const[e,f]of[[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(a+e*7,b+f*7);x.lineTo(a+e*21,b+f*21)}x.stroke()};cr();x.strokeStyle='#e4400f';x.lineWidth=2.8;cr()}
@@ -123,7 +127,7 @@ function next(){let n=0;do bs=roll();while(target&&!holds(cur()).includes(target
 // start: asked right after the title. Someone with a hole already drilled can go back to it; a new player has to pick
 let must=0;function open(start){done=0;bs=set.seed;const had=holes.some(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);must=start&&!had;$('mclose').hidden=must;
  $('mapd').showModal();pt=must?null:{x:set.hx,y:set.hy};build();ui()}
-const hash=()=>bs+(bs%3==2?11:10); // valley lakes changed shape
+const hash=()=>bs+10;
 // a new trip: another lake, and no hole in it yet
 function renew(){let n=0;do bs=roll();while(target&&!holds(cur()).includes(target)&&++n<200);cache={};set.seed=bs;set.hx=set.hy=-1}
 function init(s,h,cb){set=s;holes=h;cbs=cb;
