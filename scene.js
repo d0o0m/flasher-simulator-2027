@@ -189,7 +189,14 @@ const rays=[-1.1,-.3,.5,1.3].map((x,i)=>{const o=new T.Mesh(new T.PlaneGeometry(
 // lures, in feet, slightly oversize so they read
 const wire=std({color:0xaab2b6,metalness:1,roughness:.3}),hook=(p,x,y,s,r=0)=>{const o=add(p,new T.TubeGeometry(new T.CatmullRomCurve3([V(0,.07,0),V(0,-.03,0),V(.016,-.06,0),V(.045,-.055,0),V(.052,-.02,0)]),24,.0042,6),wire,x,y,0);o.scale.setScalar(s);o.rotation.y=r};
 const lures=[g=>{add(g,new T.SphereGeometry(.036,24,18),phy({color:0xe08a1c,metalness:.7,roughness:.25,clearcoat:1}));hook(g,.01,-.03,.9);const w=add(g,new T.CapsuleGeometry(.02,.07,8,14),phy({color:0xf0dcae,roughness:.35,clearcoat:.6}),.045,-.09,0);w.rotation.z=.5},
- g=>{const s=add(g,new T.SphereGeometry(1,32,24),std({color:0xe2b552,metalness:1,roughness:.18}),0,-.04,0);s.scale.set(.043,.15,.018);const r=add(g,new T.SphereGeometry(1,32,24),phy({color:0xd23a16,roughness:.3,clearcoat:1}),0,.03,0);r.scale.set(.036,.075,.02);for(let i=0;i<3;i++)hook(g,0,-.22,.85,i*2.09)},
+ g=>{const s=add(g,new T.SphereGeometry(1,32,24),std({color:0xe2b552,metalness:1,roughness:.18}),0,-.04,0);s.scale.set(.043,.15,.018);const r=add(g,new T.SphereGeometry(1,32,24),phy({color:0xd23a16,roughness:.3,clearcoat:1}),0,.03,0);r.scale.set(.036,.075,.02);for(let i=0;i<3;i++)hook(g,0,-.22,.85,i*2.09);
+  // a minnow head pinched on one point of the treble: nose up, cut end down
+  const m=new T.Group(),e=new T.SphereGeometry(1,48,36).rotateZ(-Math.PI/2),P=e.attributes.position,K=[],c=new T.Color(),back=new T.Color(0x41523f),side=new T.Color(0x9fb0aa),low=new T.Color(0xf0f3ea),cut=new T.Color(0xb8322a);
+  for(let i=0;i<P.count;i++){const X=P.getX(i),Y=P.getY(i),k=X<-.42,h=X>0?1-.22*X*X:1;P.setXYZ(i,Math.max(X,-.42)*.082,Y*.04*h,P.getZ(i)*.027*h);c.copy(k?cut:Y>.42?back:Y>.05?side:low);K.push(c.r,c.g,c.b)}
+  e.setAttribute('color',new T.Float32BufferAttribute(K,3));e.computeVertexNormals();add(m,e,phy({vertexColors:true,metalness:.3,roughness:.28,clearcoat:1}));
+  for(const z of[1,-1]){add(m,new T.SphereGeometry(.0115,18,14),phy({color:0xf2e7b0,roughness:.2,clearcoat:1}),.036,.008,z*.0165);add(m,new T.SphereGeometry(.0068,14,10),phy({color:0x050505,clearcoat:1}),.037,.008,z*.0232);
+   const q=new T.CatmullRomCurve3([V(-.004,.027,z*.0195),V(-.018,.01,z*.0265),V(-.018,-.01,z*.0265),V(-.002,-.026,z*.02)]);add(m,new T.TubeGeometry(q,16,.0022,6),std({color:0x5c4a40,roughness:.6}))}
+  m.position.set(.03,-.315,0);m.rotation.z=1.36;m.scale.setScalar(1.45);g.add(m)},
  // lipless crank: a deep, flat-sided bait full of rattles. The line ties to its back, so it hangs level
  g=>{const e=new T.SphereGeometry(1,64,40).rotateZ(-Math.PI/2),P=e.attributes.position,K=[],c=new T.Color(),top=new T.Color(0x1d4a24),mid=new T.Color(0xe8d23a),low=new T.Color(0xf4742a);
   for(let i=0;i<P.count;i++){const X=P.getX(i),Y=P.getY(i),h=X>0?1-.3*X*X:1-.42*X*X,y=Y*.066*h+(Y>0?.012*(1-X*X)*(X>-.2?1:.6):0);P.setXYZ(i,X*.155,y,P.getZ(i)*.027*(1-.25*X*X));const bar=Y>-.35&&Math.sin(X*13)>.45;c.copy(Y>.5||bar?top:Y<-.45?low:mid);K.push(c.r,c.g,c.b)}
