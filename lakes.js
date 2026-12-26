@@ -124,7 +124,7 @@ function init(s,h,cb){set=s;holes=h;cbs=cb;
  c.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();pt??={x:view.x,y:view.y};pt.x=clamp(pt.x+d[0]*2,1,W-2);pt.y=clamp(pt.y+d[1]*2,1,H-2);text();draw()}};
  $('drill').onclick=()=>{if(!pt)return;const k=key();let q=holes.find(q=>q.k==k&&Math.hypot(q.x-pt.x,q.y-pt.y)<2.5);if(q){pt={x:q.x,y:q.y}}else{q={k,x:+pt.x.toFixed(2),y:+pt.y.toFixed(2),c:0};holes.push(q);if(holes.length>60)holes.shift()}
   done=1;set.seed=bs;set.hx=q.x;set.hy=q.y;set.hk=hash();$('mapd').close();cbs.drill()};
- $('mclose').onclick=()=>$('mapd').close();$('mapd').addEventListener('cancel',e=>{if(must)e.preventDefault()});$('mapd').addEventListener('close',()=>{if(!done)cbs.cond()});const rz=new ResizeObserver(()=>draw());rz.observe(c);document.fonts?.ready.then(()=>draw())}
+ $('mclose').onclick=()=>$('mapd').close();$('mapd').addEventListener('cancel',e=>{if(must)e.preventDefault()});$('mapd').addEventListener('close',()=>{if(!done&&must)$('mapd').showModal();else if(!done)cbs.cond()});const rz=new ResizeObserver(()=>draw());rz.observe(c);document.fonts?.ready.then(()=>draw())}
 // the hole being fished, or a sensible first one
 function current(){bs=set.seed||bs;const l=L=lake();if(!(set.hx>=0&&set.hk==hash())){let b=-1;for(let j=8;j<H-8;j+=3)for(let i=8;i<W-8;i+=3){const v=score(l,l.has[0],info(l,i,j),set.season,set.time);if(v>b){b=v;set.hx=i;set.hy=j}}set.hk=hash()}return spot(l,set.hx,set.hy,set.season,set.time)}
 return{init,open,current,make,roll,gen:s=>{bs=s;return lake()},info,score,spot,W,H,NAMES,caught:()=>{const q=holes.find(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);if(q)q.c++}}})();
