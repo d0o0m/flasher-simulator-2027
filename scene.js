@@ -4,6 +4,8 @@ import{RoundedBoxGeometry}from'three/addons/geometries/RoundedBoxGeometry.js';
 import{bake,heightToNormal,NOISE,makeFish}from'./fish.js';
 const FL=window.FL,st=document.getElementById('stage'),cv=document.getElementById('gl'),small=Math.min(innerWidth,innerHeight)<600;
 const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
+// a phone may drop the graphics of a page left in the background. The baked skins cannot come back by themselves, so save and start fresh: the trip can be resumed
+R.domElement.addEventListener('webglcontextrestored',()=>{FL.save?.();location.reload()});
 R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.setScissorTest(true);
 let pr=Math.min(devicePixelRatio||1,3);const V=(x,y,z)=>new T.Vector3(x,y,z),std=o=>new T.MeshStandardMaterial(o),phy=o=>new T.MeshPhysicalMaterial(o);
 const add=(p,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o};
@@ -272,12 +274,14 @@ function under(t,d){const G=FL.G,k=Math.min(1,G.b/90),dep=Math.min(1,G.z/60),br=
 /* ---- catch: portrait and a fish left on the snow ---- */
 const C=new T.Scene(),cc=new T.PerspectiveCamera(19.5,16/9,.1,60);C.environment=S.environment;C.environmentIntensity=.75;
 {const l=new T.DirectionalLight(0xffe2c4,2.7);l.position.set(-1.7,3,1.5);l.castShadow=true;l.shadow.mapSize.setScalar(2048);Object.assign(l.shadow.camera,{left:-1.5,right:1.5,top:1.5,bottom:-1.5});l.shadow.normalBias=.01;l.shadow.radius=4;C.add(l);const g=new T.PlaneGeometry(6,6,120,120).rotateX(-Math.PI/2),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,lump(x*4,z*4)*.012-.045+.05*T.MathUtils.smoothstep(Math.hypot(x/1.1,z*1.7),.45,.8))}g.computeVertexNormals();const n=snowN.clone();n.repeat.set(1,1);const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*3,uv.getY(i)*3);add(C,g,std({color:0xe9eef5,normalMap:snowN,roughness:.92,normalScale:new T.Vector2(1,1)}));cc.position.set(.12,1.75,1.05);cc.lookAt(0,0,.02)}
+// a fish that is only looked at once gives its shape back, so a long day of catches does not fill the phone's memory. The skins are shared and stay
+const free=o=>o.traverse(m=>m.geometry?.dispose());
 let trophy;const lay=(id,p)=>{const o=makeFish(R,id);o.rotation.set(-1.45,0,0);o.userData.sw.t.value=1.2;o.userData.sw.a.value=.022;p.add(o);return o};
-FL.portrait=(id,len,c)=>{const o=lay(id,C);o.position.y=.03;const w=1280,h=720;R.setPixelRatio(1);R.setSize(w,h,false);R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);R.toneMappingExposure=.95;R.render(C,cc);c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);C.remove(o);size=null;
+FL.portrait=(id,len,c)=>{const o=lay(id,C);o.position.y=.03;const w=1280,h=720;R.setPixelRatio(1);R.setSize(w,h,false);R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);R.toneMappingExposure=.95;R.render(C,cc);c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);C.remove(o);free(o);size=null;
  last=[id,len]};
 // keep: lay the last catch on the snow. clear: empty the snow (new hole)
 let last;FL.keepFish=()=>{if(!last)return;FL.clearIce();const[id,len]=last;trophy=lay(id,S);const L=Math.min(2.7,len/12*1.5);trophy.scale.setScalar(L);trophy.position.set(-1.0,.05+L*.075,1.75);trophy.rotation.set(-.8,.28,0,'YXZ')};
-FL.clearIce=()=>{if(trophy)S.remove(trophy);trophy=null};
+FL.clearIce=()=>{if(trophy){S.remove(trophy);free(trophy)}trophy=null};
 
 /* ---- control deck: the unit's own dials and keys, close enough to use with a thumb ----
    The page lays out the touch areas; each model is placed over its area (one unit is 100 px) and the picture is copied into the panel. */

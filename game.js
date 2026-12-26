@@ -275,7 +275,7 @@ function charge(f,dt){const oz=f.z,dz=G.z-f.z,D=Math.hypot(f.x,dz)||.01;f.v=Math
 function hookUp(f,slam){flash('on',slam?'SLAMMED IT! Fish on!':'FISH ON!',1.6);buzz(slam?[280,50,280,50,160]:200);SND.nib(slam?.95:.7,1);f.nib=0;f.st='look';acted=1;dry=0;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
  if(f)hookUp(f)
- else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the BITE flash.':'Nothing there. Wait for a mark to slide up into your jig.')}}
+ else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?set.alert?'Too early. That spooked it. Wait for the BITE flash.':'Too early. That spooked it. Wait for the hard knocks.':'Nothing there. Wait for a mark to slide up into your jig.')}}
 function fight(dt){const F=G.fight;
  // with the camera on, a beaten fish is seen going up through the hole before the card opens
  if(F.out!=null){F.out+=dt;const L=F.f.len/12,q=clamp(F.out/(1.2+.12*L),0,1);F.up=(1.9+L)*q*q*(3-2*q);G.vz=0;if(q>=1)land(F);return}
@@ -287,9 +287,9 @@ function fight(dt){const F=G.fight;
  const reel=hold<0,to=(reel?F.run?.56:.5:.16)+F.run*(reel?Math.min(.5,pow*.85):pow*.35);F.ten+=(to-F.ten)*Math.min(1,dt*2);
  const v=F.run?pow*(reel?.8:3-1.3*big)*tire+.15:reel?-Math.max(2.4,G.b/9):.15;F.v=v; // nobody gains line on a running fish
  f.z=clamp(f.z+v*dt,.5,G.b-.3);f.x=Math.sin(performance.now()/500)*.4*F.run;G.z=Math.max(.5,f.z-.1);
- F.over=Math.max(0,F.over+(F.ten>.78?dt*(F.slam?.5:1):(.24*big-.45)*dt)); // strain adds up over the fight and only eases slowly
+ F.over=Math.max(0,F.over+(F.ten>.78?dt*(F.slam?.5:1):(.24*big-.45-(reel?0:.5*(1-big)))*dt)); // strain adds up over the fight and only eases slowly. Letting go rests the line, least of all with a trophy on
  F.slack=F.ten<.18?F.slack+dt:0;G.bend=F.ten;$('ten').style.left=clamp(F.ten,0,1)*100+'%';
- if(F.over>(1.25-.52*big)*(F.lim??=rnd(.8,1.2))){end('');redrop();flash('miss','The line snapped!',1.8);say('Let go of the reel when a fish runs. A new lure is tied on, so hold Out to send it down.',7)}else if(F.slack>3.5)end('Slack line, and it shook free. Keep some reel on it.');
+ if(F.over>(1.25-.52*big**2.2)*(F.lim??=rnd(.8,1.2))){end('');redrop();flash('miss','The line snapped!',1.8);say('Let go of the reel when a fish runs. A new lure is tied on, so hold Out to send it down.',7)}else if(F.slack>3.5)end('Slack line, and it shook free. Keep some reel on it.');
  else if(f.z<1.2){if(cam&&FL.draw){Object.assign(F,{out:0,run:0,ten:.45});buzz([60,60,60]);say('Up through the hole it comes!',2)}else land(F)}}
 function land(F){{const f=F.f,s=SP[f.id],lb=f.len**3/s.k,top=Math.max(0,...log.filter(l=>l.id==f.id).map(l=>l.len)),c={id:f.id,len:+f.len.toFixed(1),lb:+lb.toFixed(lb<1?2:1),at:SPOT.n};
   buzz([60,60,60,60,220]);log.unshift(c);log=log.slice(0,200);LK.caught();save();drawLog();end('');$('cardh').textContent=c.len+' in '+s.n.toLowerCase();const sc=scoring(),ok=!sc||room(c.id);$('keep').disabled=!ok;$('keep').textContent=ok?'Keep it':'Limit reached';$('cards').hidden=!sc;
@@ -520,6 +520,7 @@ function ui(){const sm=(i,t,on)=>{$('key-'+i).querySelector('small').textContent
  hookUi();spoolUi();}
 function drawLog(){const u=$('log');u.textContent='';if(!log.length){const l=document.createElement('li');l.textContent='No fish yet. Landed fish are listed here.';u.append(l)}
  for(const c of log.slice(0,10)){const l=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=SP[c.id]?.n||'Fish';s.textContent=`${c.len} in, ${c.lb} lb${c.at?', '+c.at:''}${c.kept==null?'':c.kept?', kept':', released'}`;l.append(b,s);u.append(l)}}
+FL.save=()=>save();
 function save(){if(FL.lesson.on)return;try{localStorage.setItem('flasher-v2',JSON.stringify({set,log,holes,trip,best}))}catch{}}
 // what the reel and rod sound like: knocks while a fish has the lure, line stripping off while it runs
 const biting=()=>!G.fight&&G.fish.some(f=>f.bite)?1:0,stripping=()=>{const F=G.fight;return F?.run&&F.out==null?clamp(.25+(F.v||2)/9,.3,1):0};

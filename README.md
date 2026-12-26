@@ -2,7 +2,7 @@
 
 A browser game about reading a flasher sonar while ice fishing. Pick a spot on a lake map, drill a hole, watch the dial, and set the hook when a fish bites.
 
-The goal: keep up to five fish in ten minutes, score them by size and variety, and beat your high score. Free fishing has no clock or score.
+The goal: keep up to five fish in ten minutes, score them by size and variety, and beat your high score. A guided tutorial, with no clock, is under How to play.
 
 ## Play it from GitHub Pages
 
