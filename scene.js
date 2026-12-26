@@ -223,6 +223,27 @@ FL.portrait=(id,len,c)=>{const o=lay(id,C);o.position.y=.03;const w=1280,h=720;R
 let last;FL.keepFish=()=>{if(!last)return;FL.clearIce();const[id,len]=last;trophy=lay(id,S);const L=Math.min(2.7,len/12*1.5);trophy.scale.setScalar(L);trophy.position.set(-1.0,.05+L*.075,1.75);trophy.rotation.set(-.8,.28,0,'YXZ')};
 FL.clearIce=()=>{if(trophy)S.remove(trophy);trophy=null};
 
+/* ---- control deck: the unit's own dials and keys, close enough to use with a thumb ----
+   The page lays out the touch areas; each model is placed over its area (one unit is 100 px) and the picture is copied into the panel. */
+const B=new T.Scene(),bc=new T.PerspectiveCamera(20,1,.1,40),el=i=>document.getElementById(i);B.environment=S.environment;
+const bl=new T.DirectionalLight(0xfff1e2,3);bl.position.set(-2.6,4.2,6);bl.castShadow=true;bl.shadow.mapSize.setScalar(1024);Object.assign(bl.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.5,far:14});bl.shadow.radius=6;bl.shadow.normalBias=.01;B.add(bl);
+const copy=g=>{const n=new T.Group();for(const c of g.children)n.add(c.clone());B.add(n);return n},bk=knobs.map(copy),bq=keys.map(copy);
+const bpc=document.createElement('canvas'),bpM=phy({roughness:.5,metalness:.05,normalMap:grain,normalScale:new T.Vector2(.16,.16),clearcoat:.12}),bp=add(B,new T.PlaneGeometry(1,1),bpM);let bkey='',bgeo='',bend=0;
+function plateArt(w,h,ks,qs){const k=2.5,x=(bpc.width=Math.round(w*k),bpc.height=Math.round(h*k),bpc.getContext('2d'));x.scale(k,k);let g=x.createLinearGradient(0,0,w*.3,h);g.addColorStop(0,'#74767b');g.addColorStop(1,'#4b4d52');x.fillStyle=g;x.fillRect(0,0,w,h);
+ for(let i=0;i<9000;i++){x.fillStyle=i%2?`rgba(255,255,255,${rn()*.05})`:`rgba(0,0,0,${rn()*.08})`;x.fillRect(rn()*w,rn()*h,.8,.8)}
+ for(const c of[...ks,...qs]){g=x.createRadialGradient(c.x,c.y+c.r*.08,c.r*.8,c.x,c.y+c.r*.08,c.r*1.4);g.addColorStop(0,'#000a');g.addColorStop(1,'#0000');x.fillStyle=g;x.fillRect(c.x-c.r*2,c.y-c.r*2,c.r*4,c.r*4)}
+ const[a,b]=ks;x.textAlign='center';x.textBaseline='middle';['OFF','x1','x2','x4','x10'].forEach((t,j)=>{const q=(230+j*27.7)*Math.PI/180,on=FL.set.range==j;x.fillStyle=on?'#ffb27d':'#fff';x.font=`700 ${a.r*(on?.4:.34)}px "Barlow Condensed",sans-serif`;x.fillText(t,a.x+Math.sin(q)*a.r*1.42,a.y-Math.cos(q)*a.r*1.42)});
+ x.strokeStyle='#fff';for(let d=-125;d<125;d+=2){const q=(d-90)*Math.PI/180;x.lineWidth=a.r*(.03+Math.abs(d)/125*.1);x.globalAlpha=d%10?0:.9;x.beginPath();x.arc(b.x,b.y,b.r*1.24,q,q+.035);x.stroke()}x.globalAlpha=1;
+ bpM.map?.dispose();const t=new T.CanvasTexture(bpc);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;bpM.map=t;bpM.needsUpdate=true}
+function deck(t,d,night){const c=el('deckc');if(!c.offsetParent||!el('rig').classList.contains('open'))return;const w=c.offsetWidth,h=c.offsetHeight;if(w<50||h<50||w>st.clientWidth||h>st.clientHeight)return;
+ const s=FL.set,geo=[w,h,s.range,pr,document.fonts?.check?.('700 20px "Barlow Condensed"')].join(),key=[geo,FL.U.fn,FL.U.spin,FL.press,s.lite,s.night,s.buzz].join();if(key!=bkey){bkey=key;bend=t+1100}if(t>bend)return;
+ const o=c.getBoundingClientRect(),at=i=>{const q=el(i).getBoundingClientRect();return[q.left-o.left,q.top-o.top,q.width,q.height]};
+ const ks=['d-range','d-select'].map(i=>{const[x,y,a,b]=at(i),r=Math.min(a*.34,b*.36);return{x:x+a/2,y:y+b/2+r*.06,r}}),qs=KB.map(n=>{const[x,y,a,b]=at('key-'+n),r=Math.min(a*.46,(b-28)*.54);return{x:x+a/2,y:y+(b-26)/2,r}});
+ if(geo!=bgeo){bgeo=geo;plateArt(w,h,ks,qs);bp.scale.set(w/100,h/100,1);}
+ const put=(g,q,R0,z)=>{const k=q.r/100/R0;g.scale.setScalar(k);g.position.set((q.x-w/2)/100,(h/2-q.y)/100,z*k)};ks.forEach((q,i)=>{put(bk[i],q,.213,0);bk[i].rotation.z=knobs[i].rotation.z});qs.forEach((q,i)=>put(bq[i],q,.16,(keys[i].position.z-FZ)*1.4));
+ bl.intensity=3-1.7*night;B.environmentIntensity=.8-.45*night;bc.aspect=w/h;bc.position.z=h/200/Math.tan(bc.fov*Math.PI/360);bc.updateProjectionMatrix();
+ R.toneMappingExposure=.85;R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);R.render(B,bc);const W=Math.round(w*pr),H=Math.round(h*pr);if(c.width!=W||c.height!=H){c.width=W;c.height=H}c.getContext('2d').drawImage(cv,0,cv.height-H,W,H,0,0,W,H)}
+
 /* ---- frame ---- */
 const mc=new T.PerspectiveCamera(30,1,.1,200),look=V(),v=V();let size=null,slow=0,frames=0;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;const mid=new T.Object3D();mid.position.set(0,-.1,FZ);head.add(mid);const P={t:0,b:0,r:0,near:0};let first=1;
@@ -248,6 +269,7 @@ FL.draw=(t,d)=>{const W=st.clientWidth,H=st.clientHeight,q0=FL.pad;if(!W||!H||!q
  const y=(FL.man+G.pat)*.22;setRod(y,G.bend+(G.bend>.2?Math.sin(t*.05)*.03:0));
  {const p=flakes.geometry.attributes.position;for(let i=0;i<p.count;i++){let Y=p.getY(i)-d*(.28+i%5*.06);if(Y<-3)Y+=6;p.setY(i,Y);p.setX(i,p.getX(i)+Math.sin(t*.0008+i)*d*.12)}p.needsUpdate=true}
  water.rotation.y=Math.sin(t*.0002)*.3;water.material.normalScale.setScalar(.1+G.bend*.25+.03*Math.sin(t*.002));
+ deck(t,d,q);
  R.toneMappingExposure=.8;R.setViewport(0,0,W,H);R.setScissor(0,0,W,H);R.render(S,mc);
  if(cr){const[x,y,w,h]=cr;under(t,d);uc.aspect=w/h;uc.fov=uc.aspect<.75?58:46;uc.updateProjectionMatrix();R.toneMappingExposure=1.15;R.setClearColor(0x0b1013,1);R.setScissor(x-(up?0:3),y,w+3,h+(up?3:0));R.clear();R.setViewport(x,y,w,h);R.setScissor(x,y,w,h);R.render(U,uc)}
- if(!st.classList.contains('r3d'))st.classList.add('r3d')};
+ if(!st.classList.contains('r3d')){st.classList.add('r3d');document.getElementById('panel').classList.add('r3d')}};
