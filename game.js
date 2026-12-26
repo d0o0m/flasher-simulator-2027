@@ -179,6 +179,8 @@ if(IOS)import('./haptics.js').then(h=>{for(const i of['pad','up','down','k-range
 
 // one detent. Never cuts into a fish's own pattern
 const click=d=>{SND.click(d==12?'range':d==7?'select':'key');if(!set.buzz||G?.fight||G?.fish.some(f=>f.bite||f.nib>0))return;if(IOS)surf.forEach(s=>s.trigger());else try{navigator.vibrate?.(d)}catch{}};
+// big words that pop up over the ice for the moments that matter. They show with the coach folded too, as the rod tip can be out of view
+let flT=0,flK='';const flash=(k,t,s=1.2)=>{const e=$('flash');clearTimeout(flT);if(flK!=k+t){flK=k+t;e.textContent=t;e.className='';void e.offsetWidth;e.className='on '+k}flT=setTimeout(()=>{e.className='';flK=''},s*1000)};
 const say=(t,s=4)=>{G.note=t;G.noteT=s};
 // fish holding under a fresh hole, so the dial can tell you if it is worth a line. Better spots hold more
 function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.45?1:0):1;
@@ -253,11 +255,12 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES
    if(f.int<.04){f.st='leave';if(dist<5&&!G.noteT)say(lost?'It would not follow that high, and turned back down.':run?'You pulled away and it gave up the chase.':'It lost interest and left. Try a different cadence on the next one.')}
    if(f.int>.85&&dist<.75&&!f.bite&&!(f.nib>0)&&!G.fish.some(o=>o.bite||o.nib>0)&&R()<dt*(Math.abs(G.vz)<.25?1.1:.4)){f.bite=0;f.nib=f.nib||rnd(.7,1.7);f.tick=0}
    // light taps first, then the rod tip loads
-   if(f.nib>0){f.nib-=dt;tz=G.z;f.x*=.9;f.tick-=dt;if(f.tick<=0){f.tick=rnd(.22,.42);f.tap=.09;buzz([22,50,22]);SND.ding(.3);SND.ding(.16)}f.tap-=dt;if(f.tap>0)load=.2;
-    if(f.nib<=0){f.nib=0;f.bite=rnd(1.3,2.2);buzz([110,40,160,40,200])}}
-   if(f.bite){f.bite-=dt;tz=G.z;f.x*=.8;load=.35+.3*Math.sin(f.age*22);if(f.bite<=0){f.bite=0;f.int=R()<.35?.55:0;say('It let go. Fine if you meant to pass on it. Set sooner if you didn\'t.')}}}
+   if(f.nib>0){f.nib-=dt;tz=G.z;f.x*=.9;f.tick-=dt;if(f.tick<=0){f.tick=rnd(.22,.42);f.tap=.09;flash('nib','Nibble... wait',.7);buzz([22,50,22]);SND.ding(.3);SND.ding(.16)}f.tap-=dt;if(f.tap>0)load=.2;
+    if(f.nib<=0){f.nib=0;f.bite=rnd(1.3,2.2);flash('bite','BITE! Set the hook!',9);buzz([110,40,160,40,200])}}
+   if(f.bite){f.bite-=dt;tz=G.z;f.x*=.8;load=.35+.3*Math.sin(f.age*22);if(f.bite<=0){f.bite=0;flash('miss','It let go',1.4);f.int=R()<.35?.55:0;say('It let go. Fine if you meant to pass on it. Set sooner if you didn\'t.')}}}
   else{f.x+=f.side*.8*dt;if(Math.abs(f.x)>G.b*.14+4)f.gone=1}
   const oz=f.z;f.z=clamp(f.z+clamp(tz-f.z,-sp*dt,sp*1.2*dt),1.5,G.b-.12);f.vz=(f.z-oz)/dt}
+ if(flK.startsWith('bite')&&!G.fish.some(f=>f.bite))flash('','',0);
  G.fish=G.fish.filter(f=>!f.gone);G.bend+=(load-G.bend)*Math.min(1,dt*14)}
 function charge(f,dt){const oz=f.z,dz=G.z-f.z,D=Math.hypot(f.x,dz)||.01;f.v=Math.min(f.top,f.v+f.top*1.1*dt);f.chT+=dt;const k=Math.min(1,f.v*dt/D);
  f.x-=f.x*k;f.z=clamp(f.z+dz*k,1,G.b-.12);f.vz=(f.z-oz)/dt;
@@ -265,10 +268,10 @@ function charge(f,dt){const oz=f.z,dz=G.z-f.z,D=Math.hypot(f.x,dz)||.01;f.v=Math
   if(R()<(G.A>.3?.8:.45))return hookUp(f,1);
   buzz(130);G.bend=.45;f.st='look';f.int=.7;f.cool=rnd(1.5,3.5);f.x=.5*f.side;f.z=Math.min(G.b-.15,f.z+1.5);f.hot=R()<.6;say(`It slashed at your lure and missed.${f.hot?' Keep it moving, it may come back.':''}`,4)}
  else if(f.chT>4){f.st='look';f.int=.5;f.cool=4}}
-function hookUp(f,slam){buzz(slam?[280,50,280,50,160]:200);for(let i=0;i<(slam?5:2);i++)setTimeout(()=>SND.ding(.6),i*45);f.nib=0;f.st='look';acted=1;dry=0;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
+function hookUp(f,slam){flash('on',slam?'SLAMMED IT! Fish on!':'FISH ON!',1.6);buzz(slam?[280,50,280,50,160]:200);for(let i=0;i<(slam?5:2);i++)setTimeout(()=>SND.ding(.6),i*45);f.nib=0;f.st='look';acted=1;dry=0;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
  if(f)hookUp(f)
- else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the rod tip to load up.':'Nothing there. Wait for a mark to slide up into your jig.')}}
+ else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the BITE flash.':'Nothing there. Wait for a mark to slide up into your jig.')}}
 function fight(dt){const F=G.fight,f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]);
  F.runT-=dt;if(F.runT<0){F.slam=0;F.run=F.run?0:1;F.runT=F.run?rnd(.7,1.8):rnd(1.2,3)}
  F.bz=(F.bz||0)-dt;if(F.bz<0&&(F.run||F.ten>.78)){F.bz=.16;buzz(F.ten>.78?110:45)}
@@ -289,11 +292,11 @@ let tip={k:'',t:'',till:0,hot:0},acted=0;
 function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.fish.find(f=>f.bite),jl=LURES[set.lure].echo+common(G.z,set);
  const LEAN=11,lv=f=>f.e+common(f.z,set)-beam(f.x,f.z,set),dz=dead(G.b,SPOT.sl,set.cone),buried=f=>f.z>G.b-dz-.05,turn=s=>performance.now()/1000%14<s,seen=G.fish.filter(f=>lv(f)>0&&f.z<Rg&&!buried(f)).sort((a,b)=>(b.st=='look')-(a.st=='look')||lv(b)-lv(a)),f=seen[0];
  if(G.fight){t=G.fight.slam?`${SP[G.fight.f.id].n} slammed it and hooked itself! Let it run, then hold In.`:G.fight.run?'It is running. Let go of the reel.':'Hold In on the reel to bring it up.';hot=G.fight.run}
- else if(bite&&set.hint){t='Rod tip is loading. Set the hook!';hot=1}
- else if(set.hint&&G.fish.some(f=>f.nib>0)){t='Nibble. Wait for the tip to load up.';hot=1}
+ else if(bite&&set.hint){t='That is a bite. Set the hook!';hot=1}
+ else if(set.hint&&G.fish.some(f=>f.nib>0)){t='Light taps are a nibble. Wait for the bite.';hot=1}
  else if(set.hint&&seen.some(f=>f.st=='charge')){t='Something is coming in fast! Keep that lure moving.';hot=1}
  else if(G.noteT>0&&G.note)t=G.note;
- else if(!set.hint)t='Coach is off. Read the dial and watch the rod tip.';
+ else if(!set.hint)t='Coach is off. Read the dial and wait for the bite.';
  else if(off())t='Your flasher is off. Turn the Range dial up to switch it on.';
  else if(G.drop&&Rg>=G.b&&tooLong())t='The range is too long, so everything is squeezed at the top. Turn the Range dial down until the bottom sits near the end.';
  else if(G.drop&&Rg>=G.b&&set.gain<wantGain()&&(!G.z||jl<=.5))t=`Gain is too low to show your lure${G.z?' at this depth':' down there'}. Press Gain, then turn Select up to about ${wantGain()}.`;
@@ -318,7 +321,7 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
   else t=f.int<.2?`The mark at ${d} is losing interest. Change the cadence.`:`A fish at ${d} is watching from ${ds(gap)} below.`}
  else if(G.fish.some(f=>buried(f)&&lv(f)>0)&&!set.cone)t='The bottom mark can still hide a fish lying flat on it. Jig to lift it off the bottom.';
  else if(weedy()&&turn(7))t='Thin marks that flicker above the bottom and stay at the same depth are weeds, not fish. Tap the ? button to check.';
- else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom hide in the bottom mark${SPOT.sl>5?' on this slope':G.b>35?' this deep':''}. Press Beam to split them apart.`;
+ else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom are hidden in its mark. Press Beam to split them out.`;
  else if(!set.cone&&turn(6))t=NARROW();
  else t=G.idle>110?'No marks for a while. Open the lake map and drill somewhere else.':'Only your jig and the bottom. Jig harder to call fish in.';
  // a tip stays up long enough to read. A bite, a new note or something the player just did replaces it at once
@@ -446,7 +449,7 @@ function marks(){const L=[],Rg=rangeFt(G.b),c0=common(4,set),dz=dead(G.b,SPOT.sl
  else add('lure',G.z,'Lure',`Your lure, ${ds(G.z,1)}`,'The one mark that moves exactly when you jig. Lift the rod and it slides toward the surface.');
  let n=0;for(const f of[...G.fish].sort((a,b)=>a.z-b.z)){const q=lv(f),D=Math.hypot(f.x,f.z);if(q<=0||D>Rg||f.z>G.b-dz-.05)continue;n++;const gap=f.z-G.z,A=G.A,laker=f.id=='laker',wet=G.z>.4&&!G.drop;
   const size=q>17?'Thick, strong mark: likely a good fish, close to the middle of your beam.':q>9?'Solid mark: a medium fish, or a bigger one a little off to the side.':'Thin, weak mark: a small fish, or one at the edge of your beam.';
-  const act=f.bite?'It has your lure. Set the hook!':f.nib>0?'It is nibbling. Wait for the rod to load, then set the hook.':!wet?'It is just passing. Get your lure down to it.':f.st=='charge'?'It is racing at your lure. Keep the lure moving!':f.st=='leave'?'It lost interest and is swimming off. Next time, slow down sooner.':f.st=='cruise'?'It has not noticed your lure. Jig with bigger strokes to call it over.':
+  const act=f.bite?'It has your lure. Set the hook!':f.nib>0?'It is nibbling. Wait for the bite, then set the hook.':!wet?'It is just passing. Get your lure down to it.':f.st=='charge'?'It is racing at your lure. Keep the lure moving!':f.st=='leave'?'It lost interest and is swimming off. Next time, slow down sooner.':f.st=='cruise'?'It has not noticed your lure. Jig with bigger strokes to call it over.':
    gap<-.5?'It is above your lure. Reel up past it, because fish look up to feed.':laker?'It is chasing. Keep the lure moving fast, or reel up away from it.':gap<2?(A>SP[f.id].near*5+.5?'It is right there looking, but your lure is moving too much. Slow right down.':f.int>.6?'It is right there and interested. Hold almost still, or lift a few inches very slowly.':'It is studying your lure. Use tiny movements, or lift slowly to make it follow.'):f.vz<-.06?'It is rising toward your lure. Keep doing what you are doing.':'It has seen your lure but is holding back. Tease it with short, gentle lifts.';
   add('fish',D,'Fish',`${n>1?'Another fish':'A fish'}, ${ds(f.z,1)}${wet?Math.abs(gap)<.4?', right at your lure':`, ${ds(Math.abs(gap),1)} ${gap>0?'below':'above'} your lure`:''}`,size+' '+act)}
  const w=G.weeds.filter(w=>w.e+common(w.z,set)>0&&w.z<Math.min(Rg,G.b-dz));if(w.length){const z=w.map(v=>v.z),a=Math.min(...z),b=Math.max(...z);add('weed',(a+b)/2,'Weeds',`Weeds, ${ds(a,1)} to ${ds(b,1)}`,`Thin marks that flicker but never change depth, bunched up just above bottom. A fish mark is steadier, and it moves up or down.${set.cone?' The narrow beam picks up fewer of them.':''}`)}

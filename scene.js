@@ -297,8 +297,9 @@ function reel(t,d,night,W,H){const e=el('reel').getBoundingClientRect(),o=st.get
 const mc=new T.PerspectiveCamera(30,1,.1,200),look=V(),v=V();let size=null,slow=0,frames=0;
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;const mid=new T.Object3D();mid.position.set(0,-.1,FZ);head.add(mid);const P={t:0,b:0,r:0,near:0};let first=1;
 // fit the flasher and the hole into the free rectangle, while the picture still fills the screen
-function frame(W,H,p){const w=Math.max(160,W-p.r),h=Math.max(110,H-p.t-p.b),A=w/h,port=A<.95,k=p.near,mix=(a,b)=>a+(b-a)*k,wide=mix(port?4.45:4.7,port?4.1:3.9),tall=mix(5.5,3.5),f=Math.tan(mc.fov*Math.PI/360),D=Math.max(tall/2/f,wide/2/f/A),sp=2*D*f-tall;
- look.set(mix(port?-.2:-.02,-.12),mix(1.72-Math.min(.35,sp*.12),2.25),.4);mc.position.set(look.x+.25,look.y+D*.25,look.z+D*.968);mc.lookAt(look);mc.setViewOffset(w,h,0,-p.t,W,H);mc.updateMatrixWorld();S.updateMatrixWorld();
+function frame(W,H,p){const w=Math.max(160,W-p.r),h=Math.max(110,H-p.t-p.b),A=w/h,port=W<H*.95,k=p.near,mix=(a,b)=>a+(b-a)*k,wide=port?3.42:mix(4.7,3.9),tall=port?2.8:mix(5.5,3.5),f=Math.tan(mc.fov*Math.PI/360),D=Math.max(tall/2/f,wide/2/f/A),sp=2*D*f-tall;
+ // upright phones frame the face of the flasher, up against the top of the free space. Whatever height is left over shows the ice and the hole
+ look.set(port?-.4:mix(-.02,-.12),port?2.3-sp*mix(.36,.1):mix(1.72-Math.min(.35,sp*.12),2.25),.4);mc.position.set(look.x+.25,look.y+D*.25,look.z+D*.968);mc.lookAt(look);mc.setViewOffset(w,h,0,-p.t,W,H);mc.updateMatrixWorld();S.updateMatrixWorld();
  const u=h/(2*D*f),put=(o,id,a,b)=>{o.getWorldPosition(v).project(mc);const e=document.getElementById(id);e.style.left=(v.x+1)/2*W+'px';e.style.top=(1-v.y)/2*H+'px';e.style.width=a*u+'px';e.style.height=b*u+'px'};
  put(knobs[0],'k-range',.46,.46);put(knobs[1],'k-select',.46,.46);put(mid,'tapu',3.9,3.6);keys.forEach(k=>put(k,'h-'+k.userData.n,.29,.29))}
 FL.draw=(t,d)=>{const W=st.clientWidth,H=st.clientHeight,q0=FL.pad;if(!W||!H||!q0)return;
