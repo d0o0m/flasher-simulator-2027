@@ -180,8 +180,10 @@ function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.4
  G.next=rnd(18,40)/clamp(q,.12,1.2)}
 // letting out the first line: the lure sinks slowly enough to follow on the dial, and fish hold off until it is set
 let told=0;
-function lower(dt){const old=G.z,v=clamp(G.b/10,1.5,7)*LURES[set.lure].fall/3;if(hold)holdT+=dt;
- const go=hold;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-4*dt,0);
+// how fast line moves while the reel is held, in ft a second. It starts gently for small changes, builds fast, and eases off just above bottom
+const lineV=()=>hold<0?Math.min(Math.max(11,G.b/4),3+holdT*14):Math.min(Math.max(8,G.b/4)*Math.sqrt(LURES[set.lure].fall/3),3+holdT*10)*clamp((G.b-G.z)/5,.25,1);
+function lower(dt){const old=G.z,v=lineV();if(hold)holdT+=dt;
+ const go=hold;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-v*dt,0);
  G.vz=(G.z-old)/dt;G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));
  if(G.z>=G.b&&old<G.b){hold=0;G.mud=6;say('On the bottom. Reel up a foot or two so fish can find it.',5)}
  // they drift through without caring about the lure until it is set
@@ -206,13 +208,13 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES
  // rod movement
  snap=Math.max(0,snap-dt*3);G.pat=G.fight||G.drop?0:Math.sin(Math.min(1,snap)*3.14)*1.3;
  if(G.drop){if(G.noteT>0)G.noteT-=dt;return lower(dt)}
- if(hold&&!G.fight){holdT+=dt;if(holdT>.3){set.hook=clamp(set.hook+hold*dt*Math.min(8,1+holdT*2),1,G.b);ui()}}
+ if(hold&&!G.fight){holdT+=dt;if(holdT>.25){G.line=set.hook=clamp(G.line+hold*dt*lineV(),1,G.b);hookUi()}}
  if(G.noteT>0)G.noteT-=dt;
  if(G.fight)return fight(dt);
- G.line+=clamp(set.hook-G.line,-4*dt,Math.max(5,G.b/9)*dt);
- const want=clamp(G.line-G.pat-man,.5,G.b-.04),old=G.z,fall=Math.max(lu.fall,G.line>set.hook-.5?0:Math.max(5,G.b/9));
- G.z+=clamp(want-G.z,-14*dt,fall*dt);G.vz=(G.z-old)/dt;
- G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));G.up+=(-G.vz-G.up)*(1-Math.exp(-dt/1.8));
+ G.line+=clamp(set.hook-G.line,-8*dt,Math.max(8,G.b/5)*dt);
+ const want=clamp(G.line-G.pat-man,.5,G.b-.04),old=G.z,fall=Math.max(lu.fall,hold>0?30:G.line>set.hook-.5?0:Math.max(8,G.b/5));
+ G.z+=clamp(want-G.z,-(hold<0?30:14)*dt,fall*dt);G.vz=(G.z-old)/dt;const rv=hold?clamp(G.vz,-4,4):G.vz; // fish judge the jigging, not how quickly you change depth
+ G.A+=(Math.abs(rv)-G.A)*(1-Math.exp(-dt/1.4));G.up+=(-rv-G.up)*(1-Math.exp(-dt/1.8));
  if(G.z>G.b-.08&&G.vz>.3)G.mud=6;G.mud=Math.max(0,G.mud-dt);
  // other anglers' sonar
  G.nbT-=dt;if(G.nb)G.nb.a+=dt*G.nb.v;if(G.nbT<0){if(G.nb){G.nb=null;G.nbT=rnd(40,90)}else{if(R()<p.nb)G.nb={k:1+(R()*5|0),a:0,v:rnd(60,140)};G.nbT=rnd(35,60)}}
@@ -384,7 +386,8 @@ LK.init(set,holes,{save:()=>save(),drill,cond(){SPOT=LK.current();set.night=set.
 $('lure').onchange=e=>{set.lure=+e.target.value;save()};
 // the reel: hold the spool side and the bail opens, so line falls until you let go, hold the handle and it winds in
 function press(d){if(hold===d)return;hold=d;holdT=0;acted=1;if(d>0||G.fight)G.noteT=0;if(G.drop)return;if(!G.fight){set.hook=clamp(set.hook+d*.25,1,G.b);ui()}}
-const rel=()=>{if(!hold)return;if(G.drop&&hold>0&&holdT<.4&&G.z<3)say('Keep holding Out. The lure drops until you let go.',4);hold=0;save()};
+const rel=()=>{if(!hold)return;if(G.drop&&hold>0&&holdT<.4&&G.z<3)say('Keep holding Out. The lure drops until you let go.',4);// the line stops where the lure is, the moment you let go
+ if(!G.drop&&!G.fight&&holdT>.25){set.hook=G.line=clamp(G.z+G.pat+man,1,G.b);ui()}hold=0;save()};
 for(const[i,d]of[['up',-1],['down',1]]){const b=$(i);b.onpointerdown=e=>{if(e.pointerType=='mouse')b.setPointerCapture(e.pointerId);press(d)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=rel;b.oncontextmenu=e=>e.preventDefault();
  b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat)press(d)}};b.onkeyup=rel;b.onblur=rel}
 $('set').onpointerdown=e=>{e.preventDefault();strike()};$('set').onclick=e=>{if(!e.detail)strike()};

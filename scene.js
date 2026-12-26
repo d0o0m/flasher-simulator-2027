@@ -163,7 +163,7 @@ const span=(m,a,b)=>{const d=b.clone().sub(a),l=d.length();m.position.copy(a).ad
 function setRod(lift,bend){const butt=V(4.6,.95+lift*.35,4.1),c1=V(3,1.5+lift*.8,3.2),tip=V(HX,1.12+lift-bend*.62,HZ),c2=V(1.75,1.62+lift-bend*.12,2.5),C=new T.CubicBezierCurve3(butt,c1,c2,tip),q=V(),t=V(),n=V(),b=V(),up=V(0,1,0);
  for(let i=0;i<=RN;i++){const k=i/RN,r=.045*(1-k)+.011;C.getPoint(k,q);C.getTangent(k,t);b.crossVectors(t,up).normalize();n.crossVectors(b,t);for(let j=0;j<=RK;j++){const a=j/RK*6.2832,o=(i*(RK+1)+j)*3,s=Math.sin(a)*r,c=Math.cos(a)*r;rodP[o]=q.x+n.x*c+b.x*s;rodP[o+1]=q.y+n.y*c+b.y*s;rodP[o+2]=q.z+n.z*c+b.z*s}}
  rodG.attributes.position.needsUpdate=true;rodG.computeVertexNormals();let prev;for(const g of guides){C.getPoint(g.userData.k,q);C.getTangent(g.userData.k,t);g.position.copy(q).y-=.05;g.quaternion.setFromUnitVectors(V(0,0,1),t);if(g.userData.k==.9)prev=g.position.clone()}
- tipBead.position.copy(tip);const G=FL.G,y=G.drop?.52-G.z*.75:-1,sw=G.z?0:Math.sin(performance.now()*.0016)*.025;hung.forEach((l,i)=>{l.visible=i==FL.set.lure&&y>-.45;l.position.set(HX+sw,y,HZ);l.rotation.y=performance.now()*.0006});span(fline,tip,V(HX+sw,Math.max(-.2,y+.06),HZ));span(fl2,prev,tip)}
+ tipBead.position.copy(tip);const G=FL.G,y=G.drop?.52-G.z*.75:-1,sw=G.z?0:Math.sin(performance.now()*.0016)*.025;hung.forEach((l,i)=>{l.visible=i==FL.set.lure&&y>-.45;l.position.set(HX+sw,y,HZ);l.rotation.y=performance.now()*.0006});span(fline,tip,V(HX+sw,Math.max(-.2,y+(FL.set.lure==3?-.005:.06)),HZ));span(fl2,prev,tip)}
 
 /* ---- falling snow ---- */
 const dot=canv(64,64,x=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(.3,'#ffffffb0');g.addColorStop(1,'#fff0');x.fillStyle=g;x.fillRect(0,0,64,64)});
@@ -191,7 +191,13 @@ const wire=std({color:0xaab2b6,metalness:1,roughness:.3}),hook=(p,x,y,s,r=0)=>{c
 const lures=[g=>{add(g,new T.SphereGeometry(.036,24,18),phy({color:0xe08a1c,metalness:.7,roughness:.25,clearcoat:1}));hook(g,.01,-.03,.9);const w=add(g,new T.CapsuleGeometry(.02,.07,8,14),phy({color:0xf0dcae,roughness:.35,clearcoat:.6}),.045,-.09,0);w.rotation.z=.5},
  g=>{const s=add(g,new T.SphereGeometry(1,32,24),std({color:0xe2b552,metalness:1,roughness:.18}),0,-.04,0);s.scale.set(.043,.15,.018);const r=add(g,new T.SphereGeometry(1,32,24),phy({color:0xd23a16,roughness:.3,clearcoat:1}),0,.03,0);r.scale.set(.036,.075,.02);for(let i=0;i<3;i++)hook(g,0,-.22,.85,i*2.09)},
  g=>{const b=add(g,new T.SphereGeometry(1,32,24),phy({color:0x7d99a6,metalness:.5,roughness:.22,clearcoat:1}));b.scale.set(.17,.045,.032);const w=add(g,new T.SphereGeometry(1,32,24),phy({color:0xf0f2ee,roughness:.3,clearcoat:1}),0,-.012,0);w.scale.set(.16,.038,.031);const t=add(g,new T.ConeGeometry(.045,.07,3),phy({color:0xd94b1c,transparent:true,opacity:.8}),-.19,0,0);t.rotation.z=-1.57;t.scale.z=.2;add(g,new T.SphereGeometry(.011,12,10),phy({color:0x050505,clearcoat:1}),.115,.012,.024);for(let i=0;i<3;i++)hook(g,0,-.09,.7,i*2.09)},
- g=>{const m=phy({color:0xf2efe6,roughness:.4,clearcoat:.5});const b=add(g,new T.CapsuleGeometry(.036,.17,10,20),m,0,-.06,0);for(let i=0;i<9;i++){const a=i*.7,q=new T.CatmullRomCurve3([V(Math.cos(a)*.022,-.16,Math.sin(a)*.022),V(Math.cos(a)*.04,-.22,Math.sin(a)*.04),V(Math.cos(a)*.032,-.29,Math.sin(a)*.03)]);add(g,new T.TubeGeometry(q,10,.007,6),m)}hook(g,.03,-.06,1)}].map(f=>{const g=new T.Group();f(g);g.scale.setScalar(1.35);g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMap=S.environment;o.material.envMapIntensity=1.1}});U.add(g);return g});
+ // tube jig: the head sits inside the nose with its line tie out the top, so it hangs level, tentacles trailing and hook point up
+ g=>{const m=phy({color:0xf4f1e8,roughness:.38,clearcoat:.6}),st=std({color:0xb9bec2,metalness:1,roughness:.25}),y=-.062;const pr=[[0,.115],[.02,.112],[.034,.098],[.041,.07],[.042,.02],[.04,-.06],[.037,-.125],[.034,-.13]].map(q=>new T.Vector2(...q));m.side=T.DoubleSide;add(g,new T.LatheGeometry(pr,36).rotateZ(-Math.PI/2),m,-.045,y,0);
+  for(const z of[1,-1]){add(g,new T.SphereGeometry(.0125,16,12),phy({color:0xe9b52c,roughness:.3,clearcoat:1}),.038,y+.008,z*.031);add(g,new T.SphereGeometry(.0065,12,10),phy({color:0x050505,clearcoat:1}),.04,y+.008,z*.0405)}
+  add(g,new T.TorusGeometry(.012,.0035,10,24),st,0,-.008,0);add(g,new T.CylinderGeometry(.004,.004,.02,10),st,0,-.024,0);
+  add(g,new T.TubeGeometry(new T.CatmullRomCurve3([V(-.12,y-.012,0),V(-.19,y-.014,0),V(-.228,y+.012,0),V(-.222,y+.055,0),V(-.185,y+.082,0),V(-.15,y+.078,0)]),36,.005,8),st);add(g,new T.ConeGeometry(.0055,.024,10).rotateZ(-1.75),st,-.14,y+.0775,0);
+  for(let i=0;i<16;i++){const a=i/16*6.283,c=Math.cos(a),n=Math.sin(a),k=.9+(i*7%5)*.07,q=new T.CatmullRomCurve3([V(-.165,y+c*.034,n*.034),V(-.165-.06*k,y+c*.043-.004,n*.045),V(-.165-.12*k,y+c*.05-.018,n*.056),V(-.165-.165*k,y+c*.046-.04,n*.06)]);add(g,new T.TubeGeometry(q,12,.0055,6),m)}}].map(f=>{const g=new T.Group();f(g);g.scale.setScalar(1.35);g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMap=S.environment;o.material.envMapIntensity=1.1}});U.add(g);return g});
+let lean=0;
 // the same lures hanging from the rod tip, before they go down the hole
 const hung=lures.map(l=>{const g=l.clone();g.scale.setScalar(1.25);g.visible=false;g.traverse(o=>{o.castShadow=true});S.add(g);return g});
 const uline=add(U,new T.CylinderGeometry(.0035,.0035,8,6),new T.MeshBasicMaterial({color:0xdff5ee,transparent:true,opacity:.55}));
@@ -200,9 +206,10 @@ const live=new Map(),pool={};
 setTimeout(()=>Object.keys(FL.SPOT.mix).forEach((id,i)=>setTimeout(()=>{if(pool[id]?.length)return;const o=makeFish(R,id);o.userData.id=id;o.visible=false;U.add(o);(pool[id]??=[]).push(o);R.compile(U,uc)},i*200)),700);
 function under(t,d){const G=FL.G,k=Math.min(1,G.b/90),dep=Math.min(1,G.z/60),br=1-dep*.72;
  uBack.hi.value.setRGB(.2*br,.52*br,.45*br);uBack.lo.value.setRGB(.012+.03*br,.05+.09*br,.055+.075*br);U.fog.color.setRGB(.025+.035*br,.09+.12*br,.09+.1*br);uSun.intensity=.9+2.3*br;uHemi.intensity=.5+1.1*br;
- const jy=-G.z;uc.position.y+=(Math.max(jy-.15,-G.b+.75)-uc.position.y)*(Math.abs(uc.position.y-jy)>4?1:Math.min(1,d*2.5));uc.position.x=Math.sin(t*.0003)*.12;uc.position.z=4.7;uc.lookAt(0,uc.position.y-.05,0);
+ const jy=-G.z;uc.position.y+=(Math.max(jy-.15,-G.b+.75)-uc.position.y)*(Math.abs(uc.position.y-jy)>4?1:Math.min(1,d*(2.5+Math.abs(G.vz))));uc.position.x=Math.sin(t*.0003)*.12;uc.position.z=4.7;uc.lookAt(0,uc.position.y-.05,0);
  dome.position.copy(uc.position);uSun.position.set(1.5,jy+8,4.5);uSun.target.position.set(0,jy,0);bed.position.y=-G.b;weed.visible=!!FL.SPOT.w;wT.value=t*.0012;
- lures.forEach((l,i)=>{l.visible=i==FL.set.lure;l.position.set(0,jy,0);l.rotation.y=Math.sin(t*.0011)*.9;l.rotation.z=i==2?G.vz*.12:0});uline.position.set(0,jy+4.1,0);
+ lean+=(Math.max(-.45,Math.min(.45,-G.vz*.12))-lean)*.15; // nose lifts on the pull, dips on the drop
+ lures.forEach((l,i)=>{l.visible=i==FL.set.lure;l.position.set(0,jy,0);l.rotation.y=Math.sin(t*.0011)*.9;l.rotation.z=i==2?Math.max(-.5,Math.min(.5,G.vz*.12)):i==3?lean:0});uline.position.set(0,jy+(FL.set.lure==3?3.995:4.1),0);
  motes.position.set(0,uc.position.y,0);{const p=motes.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-d*(.03+i%7*.008);if(y<-3.5)y+=7;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t*.0004+i)*d*.03)}p.needsUpdate=true}
  rays.forEach((r,i)=>{r.position.y=uc.position.y+1.8;r.material.opacity=(.05+.05*Math.sin(t*.0006+i*2))*br*1.6});
  const seen=new Set(G.fish);for(const[f,o]of live)if(!seen.has(f)){o.visible=false;(pool[o.userData.id]??=[]).push(o);live.delete(f)}
@@ -278,7 +285,7 @@ qg.rotation.set(.1,.42,0);
 let qa=-2.2,qv=0,qr=0,qs='',ql=0,qy=0,qh=.1;
 function reel(t,d,night,W,H){const e=el('reel').getBoundingClientRect(),o=st.getBoundingClientRect(),w=e.width,h=e.height,x=e.left-o.left,y=o.bottom-e.bottom;if(w<40||h<40)return;
  const F=FL.G.fight,run=F&&F.run,ho=FL.hold,go=run?1:ho; // a running fish pulls line off the drag and the handle stops
- const e1=Math.min(1,d*12);qv+=((ho<0&&!run?-8:0)-qv)*e1;qa+=qv*d;crank.rotation.z=qa;knob2.rotation.z=-qa;
+ const e1=Math.min(1,d*12);qv+=((ho<0&&!run?F?-8:-13:0)-qv)*e1;qa+=qv*d;crank.rotation.z=qa;knob2.rotation.z=-qa;
  // the rotor winds line on, then coasts round to rest with the bail toward you. Letting line out flips the bail open
  const R1=6.2832;if(qv<-1)qr-=qv*2.1*d;else{const to=Math.ceil(qr/R1-.02)*R1;qr+=(to-qr)*Math.min(1,d*7)}rotor.rotation.x=qr;bail.rotation.y+=((ho>0&&!run?-1.9:0)-bail.rotation.y)*Math.min(1,d*14);if(run)spool.rotation.x+=d*16;
  ql=(ql+go*d*(run?3.4:1.8)+10)%1;dash.forEach((m,i)=>{m.visible=!!go;m.position.copy(qg.userData.A).addScaledVector(qg.userData.dir,(i/5+ql)%1)});qy=run&&!calm?Math.sin(t*.09)*.012:0;qg.position.y=qh+qy;
