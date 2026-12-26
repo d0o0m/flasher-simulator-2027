@@ -189,7 +189,14 @@ const rays=[-1.1,-.3,.5,1.3].map((x,i)=>{const o=new T.Mesh(new T.PlaneGeometry(
 // lures, in feet, slightly oversize so they read
 const wire=std({color:0xaab2b6,metalness:1,roughness:.3}),hook=(p,x,y,s,r=0)=>{const o=add(p,new T.TubeGeometry(new T.CatmullRomCurve3([V(0,.07,0),V(0,-.03,0),V(.016,-.06,0),V(.045,-.055,0),V(.052,-.02,0)]),24,.0042,6),wire,x,y,0);o.scale.setScalar(s);o.rotation.y=r};
 const lures=[g=>{add(g,new T.SphereGeometry(.036,24,18),phy({color:0xe08a1c,metalness:.7,roughness:.25,clearcoat:1}));hook(g,.01,-.03,.9);const w=add(g,new T.CapsuleGeometry(.02,.07,8,14),phy({color:0xf0dcae,roughness:.35,clearcoat:.6}),.045,-.09,0);w.rotation.z=.5},
- g=>{const s=add(g,new T.SphereGeometry(1,32,24),std({color:0xe2b552,metalness:1,roughness:.18}),0,-.04,0);s.scale.set(.043,.15,.018);const r=add(g,new T.SphereGeometry(1,32,24),phy({color:0xd23a16,roughness:.3,clearcoat:1}),0,.03,0);r.scale.set(.036,.075,.02);for(let i=0;i<3;i++)hook(g,0,-.22,.85,i*2.09)},
+ g=>{const s=add(g,new T.SphereGeometry(1,32,24),std({color:0xe2b552,metalness:1,roughness:.18}),0,-.04,0);s.scale.set(.043,.15,.018);const r=add(g,new T.SphereGeometry(1,32,24),phy({color:0xd23a16,roughness:.3,clearcoat:1}),0,.03,0);r.scale.set(.036,.075,.02);for(let i=0;i<3;i++)hook(g,0,-.22,.85,i*2.09);
+  // a minnow head pinched on one point of the treble: nose up, cut end down
+  const m=new T.Group(),e=new T.SphereGeometry(1,48,36).rotateZ(-Math.PI/2),P=e.attributes.position,K=[],c=new T.Color(),back=new T.Color(0x41523f),side=new T.Color(0x9fb0aa),low=new T.Color(0xf0f3ea),cut=new T.Color(0xb8322a);
+  for(let i=0;i<P.count;i++){const X=P.getX(i),Y=P.getY(i),k=X<-.42,h=X>0?1-.22*X*X:1;P.setXYZ(i,Math.max(X,-.42)*.082,Y*.04*h,P.getZ(i)*.027*h);c.copy(k?cut:Y>.42?back:Y>.05?side:low);K.push(c.r,c.g,c.b)}
+  e.setAttribute('color',new T.Float32BufferAttribute(K,3));e.computeVertexNormals();add(m,e,phy({vertexColors:true,metalness:.3,roughness:.28,clearcoat:1}));
+  for(const z of[1,-1]){add(m,new T.SphereGeometry(.0115,18,14),phy({color:0xf2e7b0,roughness:.2,clearcoat:1}),.036,.008,z*.0165);add(m,new T.SphereGeometry(.0068,14,10),phy({color:0x050505,clearcoat:1}),.037,.008,z*.0232);
+   const q=new T.CatmullRomCurve3([V(-.004,.027,z*.0195),V(-.018,.01,z*.0265),V(-.018,-.01,z*.0265),V(-.002,-.026,z*.02)]);add(m,new T.TubeGeometry(q,16,.0022,6),std({color:0x5c4a40,roughness:.6}))}
+  m.position.set(.03,-.315,0);m.rotation.z=1.36;m.scale.setScalar(1.45);g.add(m)},
  // lipless crank: a deep, flat-sided bait full of rattles. The line ties to its back, so it hangs level
  g=>{const e=new T.SphereGeometry(1,64,40).rotateZ(-Math.PI/2),P=e.attributes.position,K=[],c=new T.Color(),top=new T.Color(0x1d4a24),mid=new T.Color(0xe8d23a),low=new T.Color(0xf4742a);
   for(let i=0;i<P.count;i++){const X=P.getX(i),Y=P.getY(i),h=X>0?1-.3*X*X:1-.42*X*X,y=Y*.066*h+(Y>0?.012*(1-X*X)*(X>-.2?1:.6):0);P.setXYZ(i,X*.155,y,P.getZ(i)*.027*(1-.25*X*X));const bar=Y>-.35&&Math.sin(X*13)>.45;c.copy(Y>.5||bar?top:Y<-.45?low:mid);K.push(c.r,c.g,c.b)}
@@ -212,10 +219,12 @@ const lures=[g=>{add(g,new T.SphereGeometry(.036,24,18),phy({color:0xe08a1c,meta
   fin([[0,0],[-.062,.036],[-.044,0],[-.062,-.036]],-.125,0);fin([[0,0],[-.03,.026],[-.045,0]],0,.027);fin([[0,0],[-.028,-.02],[-.036,0]],-.03,-.026);
   for(const z of[1,-1])add(m,new T.SphereGeometry(.0065,12,8),phy({color:0x0a0a0a,clearcoat:1}),.1,.007,z*.0135);
   m.position.set(-.135,-.026,0);m.rotation.z=.16;g.add(m);hook(g,-.05,-.03,1.05,Math.PI)}].map(f=>{const g=new T.Group();f(g);g.scale.setScalar(1.35);g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMap=S.environment;o.material.envMapIntensity=1.1}});U.add(g);return g});
-let lean=0;
+let lean=0,mk=0,my=0;
 // the same lures hanging from the rod tip, before they go down the hole
 const hung=lures.map(l=>{const g=l.clone();g.scale.setScalar(1.25);g.visible=false;g.traverse(o=>{o.castShadow=true});S.add(g);return g});
 const uline=add(U,new T.CylinderGeometry(.0035,.0035,8,6),new T.MeshBasicMaterial({color:0xdff5ee,transparent:true,opacity:.55}));
+// where each lure's hook sits below its line tie, in feet
+const HOOK=[[.03,-.11],[.03,-.36],[.03,-.2],[-.03,-.08],[-.03,-.09]],MO=V(),HP=V();
 const live=new Map(),pool={};
 // build this lake's fish while the title screen is up, so the first one doesn't stutter in
 setTimeout(()=>Object.keys(FL.SPOT.mix).forEach((id,i)=>setTimeout(()=>{if(pool[id]?.length)return;const o=makeFish(R,id);o.userData.id=id;o.visible=false;U.add(o);(pool[id]??=[]).push(o);R.compile(U,uc)},i*200)),700);
@@ -226,13 +235,16 @@ function under(t,d){const G=FL.G,k=Math.min(1,G.b/90),dep=Math.min(1,G.z/60),br=
  lean+=(Math.max(-.45,Math.min(.45,-G.vz*.12))-lean)*.15; // nose lifts on the pull, dips on the drop
  lures.forEach((l,i)=>{l.visible=i==FL.set.lure;l.position.set(0,jy,0);l.rotation.y=Math.sin(t*.0011)*.9;l.rotation.z=i==2?Math.max(-.5,Math.min(.5,G.vz*.12)):i==3?lean:0});uline.position.set(0,jy+(FL.set.lure==3?3.995:4.1),0);
  motes.position.set(0,uc.position.y,0);{const p=motes.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-d*(.03+i%7*.008);if(y<-3.5)y+=7;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t*.0004+i)*d*.03)}p.needsUpdate=true}
+ const hk=HOOK[FL.set.lure],at=G.fight||G.fish.find(f=>f.bite||f.nib>0);mk+=((at?1:0)-mk)*Math.min(1,d*(at?14:4));if(mk>.01){const l=lures[FL.set.lure],o=at&&live.get(at.f||at),dir=o?o.userData.dir??1:1;if(at){const y=dir<0?Math.PI:0;my+=(y-my)*Math.min(1,d*9)}l.rotation.y+=(my-l.rotation.y)*mk;if(FL.set.lure>1)l.rotation.z+=((G.fight?1.05:.35)-l.rotation.z)*mk} // in a fish's mouth the lure stops spinning and its tail lies back down the throat
  rays.forEach((r,i)=>{r.position.y=uc.position.y+1.8;r.material.opacity=(.05+.05*Math.sin(t*.0006+i*2))*br*1.6});
  const seen=new Set(G.fish);for(const[f,o]of live)if(!seen.has(f)){o.visible=false;(pool[o.userData.id]??=[]).push(o);live.delete(f)}
  for(const f of G.fish){let o=live.get(f);if(!o){o=pool[f.id]?.pop();if(!o){o=makeFish(R,f.id);o.userData.id=f.id;U.add(o)}o.visible=true;o.userData.dir=null;live.set(f,o)}
   const L=f.len/12,D=o.userData,cruise=f.st!='look'&&f.st!='charge',want=G.fight?1:cruise?Math.sign(f.st=='leave'?f.side:f.vx)||1:f.x>=0?-1:1;D.dir??=want;D.dir+=(want-D.dir)*Math.min(1,d*2.2);
-  const back=cruise?0:1,yaw=(1-D.dir)/2*Math.PI;D.b=(D.b??back)+(back-(D.b??back))*Math.min(1,d*1.5);
+  const back=cruise?0:1,yaw=(1-D.dir)/2*Math.PI;const bit=G.fight||f.bite||f.nib>0;D.b=(D.b??back)+(back-(D.b??back))*Math.min(1,d*(bit?14:1.5));D.k=(D.k||0)+((bit?1:0)-(D.k||0))*Math.min(1,d*(bit?14:3));
   o.scale.setScalar(L);const nose=L*.5*D.b;o.position.set(f.x-Math.cos(yaw)*nose,-f.z-.05,-.9*(1-D.b)*(.5+(f.len*7%5)/3)+Math.sin(yaw)*nose);
-  const p=G.fight?1.1:Math.max(-.6,Math.min(f.st=='charge'?1.05:.6,-(f.vz||0)*.5));D.p=(D.p||0)+(p-(D.p||0))*Math.min(1,d*(f.st=='charge'?9:3));o.rotation.set(0,yaw+.16*Math.sin(t*.0007+f.len),D.p,'YXZ');
+  const p=G.fight?1.1:Math.max(-.6,Math.min(f.st=='charge'?1.05:.6,-(f.vz||0)*.5));D.p=(D.p||0)+(p-(D.p||0))*Math.min(1,d*(f.st=='charge'?9:3));const pull=G.fight?.run?.3*Math.sin(t*.0045):0;o.rotation.set(0,yaw+.16*Math.sin(t*.0007+f.len)*(1-D.k*.6)+pull,D.p+pull*.3,'YXZ');
+  // hang the fish by its mouth, not its middle: the snout meets the hook however long the fish is and whichever way it tips
+  if(D.k>.01){MO.set(.485*L,-.012*L,0).applyEuler(o.rotation);o.position.lerp(HP.set(hk[0]-MO.x,jy+hk[1]-MO.y,-MO.z),D.k)}
   const sp=G.fight?13:f.bite?9:Math.min(24,3+Math.abs(f.vz||0)*5);D.sw.t.value+=d*sp;D.sw.a.value=G.fight?.05:.02+Math.min(.02,Math.abs(f.vz||0)*.02)}}
 
 /* ---- catch: portrait and a fish left on the snow ---- */
@@ -316,7 +328,7 @@ function frame(W,H,p){const w=Math.max(160,W-p.r),h=Math.max(110,H-p.t-p.b),A=w/
  // upright phones frame the face of the flasher, up against the top of the free space. Whatever height is left over shows the ice and the hole
  look.set(port?-.4:mix(-.02,-.12),port?2.3-sp*mix(.36,.1):mix(1.72-Math.min(.35,sp*.12),2.25),.4);mc.position.set(look.x+.25,look.y+D*.25,look.z+D*.968);mc.lookAt(look);mc.setViewOffset(w,h,0,-p.t,W,H);mc.updateMatrixWorld();S.updateMatrixWorld();
  const u=h/(2*D*f),put=(o,id,a,b)=>{o.getWorldPosition(v).project(mc);const e=document.getElementById(id);e.style.left=(v.x+1)/2*W+'px';e.style.top=(1-v.y)/2*H+'px';e.style.width=a*u+'px';e.style.height=b*u+'px'};
- put(knobs[0],'k-range',.46,.46);put(knobs[1],'k-select',.46,.46);put(mid,'tapu',3.9,3.6);keys.forEach(k=>put(k,'h-'+k.userData.n,.29,.29))}
+ put(knobs[0],'k-range',.46,.46);put(knobs[1],'k-select',.46,.46);put(mid,'tapu',3.9,3.6);v.set(DX,0,FZ).applyMatrix4(head.matrixWorld).project(mc);FL.dial={x:(v.x+1)/2*W,y:(1-v.y)/2*H,r:DR*u};keys.forEach(k=>put(k,'h-'+k.userData.n,.29,.29))}
 FL.draw=(t,d)=>{const W=st.clientWidth,H=st.clientHeight,q0=FL.pad;if(!W||!H||!q0)return;
  // camera window: a strip above the rod controls on tall screens, a column on wide ones
  const cam=FL.cam,up=W-q0.r<H*.95,free=H-q0.dock,cr=!cam?null:up?[0,q0.dock,W,Math.round(free*.4)]:[Math.round((W-q0.r)*.58),0,Math.round((W-q0.r)*.42),H];

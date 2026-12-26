@@ -138,4 +138,9 @@ function init(s,h,cb){set=s;holes=h;cbs=cb;
  $('mclose').onclick=()=>$('mapd').close();$('mapd').addEventListener('cancel',e=>{if(must)e.preventDefault()});$('mapd').addEventListener('close',()=>{if(!done&&must)$('mapd').showModal();else if(!done)cbs.cond()});const rz=new ResizeObserver(()=>draw());rz.observe(c);document.fonts?.ready.then(()=>draw())}
 // the hole being fished, or a sensible first one
 function current(){bs=set.seed||bs;const l=L=lake();if(!(set.hx>=0&&set.hk==hash())){let b=-1;for(let j=8;j<H-8;j+=3)for(let i=8;i<W-8;i+=3){const v=score(l,l.has[0],info(l,i,j),set.season,set.time);if(v>b){b=v;set.hx=i;set.hy=j}}set.hk=hash()}return spot(l,set.hx,set.hy,set.season,set.time)}
-return{init,open,current,make,roll,gen:s=>{bs=s;return lake()},info,score,spot,WHY,W,H,NAMES,caught:()=>{const q=holes.find(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);if(q)q.c++}}})();
+return{init,open,current,make,roll,gen:s=>{bs=s;return lake()},info,score,spot,WHY,W,H,NAMES,// for the guided lesson: start it on a chosen lake with nothing picked, then report what has been tapped
+ lesson(seed){set.seed=seed;set.lake=3;set.season=1;set.time=0;set.hx=-1;target='';holes.length=0;open(1)},
+ shut(){must=0;done=1;if($('mapd').open)$('mapd').close()},
+ state:()=>({target,pt,d:pt?info(L,pt.x,pt.y).d:0,v:pt?score(L,'walleye',info(L,pt.x,pt.y),set.season,set.time):0}),
+ at(x,y){const c=cv(),r=c.getBoundingClientRect(),s=scale();return[(x-view.x)*s+r.width/2+r.left,(y-view.y)*s+r.height/2+r.top]},
+ caught:()=>{const q=holes.find(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);if(q)q.c++}}})();
