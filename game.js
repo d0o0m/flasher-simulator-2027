@@ -318,12 +318,14 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
   else t=f.int<.2?`The mark at ${d} is losing interest. Change the cadence.`:`A fish at ${d} is watching from ${ds(gap)} below.`}
  else if(G.fish.some(f=>buried(f)&&lv(f)>0)&&!set.cone)t='The bottom mark can still hide a fish lying flat on it. Jig to lift it off the bottom.';
  else if(weedy()&&turn(7))t='Thin marks that flicker above the bottom and stay at the same depth are weeds, not fish. Tap What am I seeing? to check.';
- else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom blend into the bottom mark here${SPOT.sl>5?', because it slopes':G.b>35?', because it is deep':''}. Press Beam for the narrow cone to split them apart.`;
+ else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom hide in the bottom mark${SPOT.sl>5?' on this slope':G.b>35?' this deep':''}. Press Beam to split them apart.`;
  else if(!set.cone&&turn(6))t=NARROW();
  else t=G.idle>110?'No marks for a while. Open the lake map and drill somewhere else.':'Only your jig and the bottom. Jig harder to call fish in.';
  // a tip stays up long enough to read. A bite, a new note or something the player just did replaces it at once
  {const n=performance.now(),k=t.replace(/[\d.]+/g,'#');if(k!=tip.k){if(!hot&&!tip.hot&&!acted&&t!==G.note&&n<tip.till)t=tip.t;else tip={k,t,hot,till:n+1800+t.split(' ').length*330}}else tip.t=t;acted=0}
- if(!G.fight&&!G.drop){const a=G.A;$('gripd').textContent='Your jigging: '+(a<.12?'still':a<.9?'gentle':a<2.4?'lively':a<4.5?'hard':'very hard')}
+ // the meter under the tip shows how the game reads your jigging, where a thumb on the grip cannot hide it
+ {const a=G.A,k=a<.12?0:a<.9?1:a<2.4?2:3,E=[0,.12,.9,2.4,5.5],q=(k+clamp((a-E[k])/(E[k+1]-E[k]),0,1))/4;rig.classList.toggle('jigs',!G.fight&&!G.drop&&!off());$('jigp').style.left=`calc(${(q*100).toFixed(1)}% - ${(q*4).toFixed(1)}px)`;if($('jig').dataset.k!=k){$('jig').dataset.k=k;$('jig').setAttribute('aria-label','Your jigging: '+['still','gentle','lively','hard'][k])}}
+ grip()
  cue(t);if(!open)t=t.replace(/\. (Press|Turn) (Gain|Noise|Beam|the Range|the gain)/,(m,a,b)=>`. Tap the flasher, then ${a.toLowerCase()} ${b}`).replace(', then turn Select',' and turn Select');
  if($('msg').textContent!==t)$('msg').textContent=t;$('coach').className=hot?'hot':''}
 
@@ -394,7 +396,7 @@ const tab=i=>{$('panel').dataset.tab=i;for(const q of[0,1])$('tab'+q).setAttribu
 const sheet=(o,i)=>{open=o;if(i!=null)tab(i);rig.classList.toggle('open',!!o);$('tapu').setAttribute('aria-expanded',!!o);if(o&&!set.tip){set.tip=1;save()}rig.classList.toggle('tipped',!!set.tip);lay()};
 // the part of the screen the interface leaves free: scene.js frames the flasher and the hole inside it
 function lay(){const H=rig.clientHeight,dk=rig.querySelector('.act').offsetHeight,pn=$('panel'),side=pn.offsetWidth<rig.clientWidth*.7;rig.style.setProperty('--dock',dk+'px');
- FL.pad={t:$('coach').offsetTop+(H>520?56:34),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
+ FL.pad={t:$('coach').offsetTop+(H>520?60:34)+(open?0:36),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
 new ResizeObserver(lay).observe(rig);new ResizeObserver(lay).observe($('panel'));
 $('tapu').onclick=()=>sheet(open?0:1,0);$('pclose').onclick=()=>{sheet(0);$('tapu').focus({preventScroll:true})};for(const q of[0,1])$('tab'+q).onclick=()=>tab(q);tab(0);
 $('guideb').onclick=()=>$('guide').showModal();$('gclose').onclick=()=>$('guide').close();
@@ -411,12 +413,11 @@ const rel=()=>{if(!hold)return;if(G.drop&&hold>0&&holdT<.4&&G.z<3)say('Keep hold
  if(!G.drop&&!G.fight&&holdT>.25){set.hook=G.line=clamp(G.z+G.pat+man,1,G.b);ui()}hold=0;save()};
 for(const[i,d]of[['up',-1],['down',1]]){const b=$(i);b.onpointerdown=e=>{if(e.pointerType=='mouse')b.setPointerCapture(e.pointerId);press(d)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=rel;b.oncontextmenu=e=>e.preventDefault();
  b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat)press(d)}};b.onkeyup=rel;b.onblur=rel}
-$('set').onpointerdown=e=>{e.preventDefault();strike()};$('set').onclick=e=>{if(!e.detail)strike()};
-// the grip: slide to jig, flick up to set the hook, hold to reel once a fish is on
+// the grip: slide to jig, flick up (or press again) on a bite to set the hook, hold to reel once a fish is on
 let tilt=0;
-function grip(){const t=G?.fight?['Hold to reel','Let go when it runs']:tilt?['Keep your thumb here','Tip the phone to jig']:['Rod grip','Slide to jig, flick up to set'];$('gript').textContent=t[0];$('gripd').textContent=t[1]}
+function grip(){const now=!G?.fight&&set.hint&&G?.fish.some(f=>f.bite),t=G?.fight?['Hold to reel','Let go when it runs']:now?['Set the hook!',tilt?'Snap the phone up, or tap here':'Flick up, or tap here']:tilt?['Keep your thumb here','Tip the phone to jig, snap it up to set the hook']:['Rod grip','Slide to jig, flick up to set the hook'];$('pad').classList.toggle('now',!!now);if($('gript').textContent!=t[0])$('gript').textContent=t[0];if($('gripd').textContent!=t[1])$('gripd').textContent=t[1]}
 {const p=$('pad');let y=null,h=[],own=0;const wind=()=>{own=1;press(-1)};
- p.onpointerdown=e=>{y=e.clientY;h=[[e.timeStamp,y]];if(e.pointerType=='mouse')p.setPointerCapture(e.pointerId);p.classList.add('on');if(G.fight)wind()};
+ p.onpointerdown=e=>{y=e.clientY;h=[[e.timeStamp,y]];if(e.pointerType=='mouse')p.setPointerCapture(e.pointerId);p.classList.add('on');if(!G.fight&&G.fish.some(f=>f.bite))strike();if(G.fight)wind()};
  p.onpointermove=e=>{if(y==null||G.fight)return;h.push([e.timeStamp,e.clientY]);while(h.length>2&&e.timeStamp-h[0][0]>110)h.shift();
   const up=h[0][1]-e.clientY,dt=(e.timeStamp-h[0][0])/1000;if(!tilt)man=clamp((y-e.clientY)/45,-1,2.5);
   if(up>32&&up/Math.max(dt,.016)>340&&G.fish.some(f=>f.bite||f.nib>0)){strike();if(G.fight)wind()}};

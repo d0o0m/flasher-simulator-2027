@@ -37,7 +37,7 @@ function make(L){
  for(let j=0;j<H;j++)for(let i=0;i<W;i++)I[(j+1)*(W+1)+i+1]=D[j*W+i]+I[j*(W+1)+i+1]+I[(j+1)*(W+1)+i]-I[j*(W+1)+i];
  for(let j=1;j<H-1;j++)for(let i=1;i<W-1;i++){const a=j*W+i;S[a]=Math.hypot(D[a+1]-D[a-1],D[a+W]-D[a-W])/2/CELL*100;const x0=Math.max(0,i-9),x1=Math.min(W,i+10),y0=Math.max(0,j-9),y1=Math.min(H,j+10);
   U[a]=(I[y1*(W+1)+x1]-I[y0*(W+1)+x1]-I[y1*(W+1)+x0]+I[y0*(W+1)+x0])/((x1-x0)*(y1-y0))-D[a]}
- return{...L,D,S,U,N,has:HAS[L.type].filter(q=>L.max>40||!['laker','whitefish','burbot'].includes(q))}}
+ return{...L,D,S,U,N,has:holds(L)}}
 
 const at=(A,x,y)=>{x=clamp(x,0,W-1.01);y=clamp(y,0,H-1.01);const i=x|0,j=y|0,a=x-i,b=y-j,k=j*W+i;return(A[k]*(1-a)+A[k+1]*a)*(1-b)+(A[k+W]*(1-a)+A[k+W+1]*a)*b};
 const info=(L,x,y)=>{const d=at(L.D,x,y),s=at(L.S,x,y),u=at(L.U,x,y),w=d<13&&s<9?clamp((L.N.f(x*.07+200,y*.07)-.4)*4,0,1)*(1-ss(9,13,d)):0;return{d,s,u,weed:w,hump:clamp((u-L.max*.05)/(L.max*.12),0,1),hole:clamp((-u-L.max*.04)/(L.max*.1),0,1),brk:ss(3,9,s),soft:1-ss(2,6,s)}};
@@ -63,6 +63,7 @@ const $=i=>document.getElementById(i),A=['Heron','Moosejaw','Antler','Cutbank','
 let set,holes=[],L,cache={},pt=null,target='',view={k:1,x:W/2,y:H/2},cbs,raster,lines,tint,bs=1,done=0;const PAD=42;
 const cur=()=>{const s=bs,N=noise(s),q=k=>N.v(k*3.7+.5,7.5),t=['prairie','shield','valley'][s%3],m=Math.round(t=='prairie'?18+q(2)*22:t=='valley'?36+q(3)*44:55+q(4)*65);return{n:A[(Math.imul(s,2654435761)>>>8)%A.length]+(t=='valley'?' Reservoir':' Lake'),type:t,max:m,seed:s,d:`${{prairie:'Prairie lake',shield:'Northern lake',valley:'Flooded valley'}[t]}, ${m} ft max`}};
 const lake=()=>{const c=cur(),k=c.seed+c.type;return cache[k]??=make(c)};
+const holds=c=>HAS[c.type].filter(q=>c.max>40||!['laker','whitefish','burbot'].includes(q));
 const key=()=>'R'+bs,roll=()=>1+Math.floor(Math.random()*9e5);
 const lerp=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),RAMP=[[226,241,243],[168,212,226],[94,164,199],[41,107,156],[17,58,104],[9,32,66]];
 function build(){L=lake();const bx=[W,0,H,0];for(let a=0;a<W*H;a++)if(L.D[a]){const i=a%W,j=a/W|0;bx[0]=Math.min(bx[0],i);bx[1]=Math.max(bx[1],i);bx[2]=Math.min(bx[2],j);bx[3]=Math.max(bx[3],j)}
@@ -96,10 +97,11 @@ function draw(){const c=cv(),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h
  const ft=[200,500,1000,2000].find(f=>f/CELL*s>60)||2000,bw=ft/CELL*s;x.fillStyle='#fffd';x.fillRect(10,h-34,bw+14,26);x.fillStyle='#12242e';x.fillRect(17,h-15,bw,3);x.font='600 13px Barlow,sans-serif';x.fillText(ft.toLocaleString()+' ft',17+bw/2,h-25)}
 function text(){const q=pt&&info(L,pt.x,pt.y),ok=q&&q.d>=3;$('drill').disabled=!ok;$('mdepth').textContent=q&&q.d>.3?q.d.toFixed(0)+' ft':'--';$('mplace').textContent=!q?'Tap the lake to check a spot.':q.d<=.3?'That is shore. Tap on the lake.':place(q);
  const u=$('mfit');u.textContent='';if(ok&&set.hint)for(const[sp,v]of L.has.map(s=>[s,score(L,s,q,set.season,set.time)]).sort((a,b)=>(b[0]==target)-(a[0]==target)||b[1]-a[1]).slice(0,3)){const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('i'),e=document.createElement('b');a.textContent=NAMES[sp];e.textContent=v>.7?'Strong':v>.4?'Fair':v>.12?'Slim':'Poor';b.style.setProperty('--w',Math.min(100,v*90)+'%');l.append(a,b,e);u.append(l)}
- $('mdeep').hidden=!(ok&&q.d>30);$('mrule').textContent=target?NAMES[target]+': '+RULE[target][set.season]:'Pick a fish to shade the water your rulebook points to.';
+ $('mdeep').hidden=!(ok&&q.d>30);$('mrule').textContent=target?NAMES[target]+': '+RULE[target][set.season]:`In this lake: ${L.has.map((s,i)=>i?NAMES[s].toLowerCase():NAMES[s]).join(', ')}. Pick a fish to shade its best water. If it isn't in this lake, you'll be taken to one that has it.`;
  {const c=cur();$('mlaken').textContent=c.n;$('mlaked').textContent=c.d}}
-function ui(){if(!L.has.includes(target))target='';$('mfish').innerHTML='<option value="">Any fish</option>'+L.has.map(s=>`<option value="${s}">${NAMES[s]}</option>`).join('');$('mfish').value=target;$('mseason').value=set.season;$('mtime').value=set.time;shade();text();draw()}
-function next(){bs=roll();cache={};pt=null;build();ui()}
+function ui(){if(!L.has.includes(target))target='';$('mfish').innerHTML='<option value="">Any fish</option>'+Object.keys(NAMES).sort((a,b)=>L.has.includes(b)-L.has.includes(a)).map(s=>`<option value="${s}">${NAMES[s]}${L.has.includes(s)?'':' (other lake)'}</option>`).join('');$('mfish').value=target;$('mseason').value=set.season;$('mtime').value=set.time;shade();text();draw()}
+// a new random lake. With a fish picked, keep rolling until the lake holds it
+function next(){let n=0;do bs=roll();while(target&&!holds(cur()).includes(target)&&++n<200);cache={};pt=null;build();ui()}
 // start: asked right after the title. Someone with a hole already drilled can go back to it; a new player has to pick
 let must=0;function open(start){done=0;bs=set.seed;const had=holes.some(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);must=start&&!had;$('mclose').hidden=must;$('mclose').textContent=start?'Fish last hole':'Close';
  $('mapd').showModal();pt=must?null:{x:set.hx,y:set.hy};build();ui()}
@@ -107,7 +109,7 @@ const hash=()=>bs+10;
 function init(s,h,cb){set=s;holes=h;cbs=cb;
  $('mlake').onclick=next;
  $('mseason').innerHTML=SEASONS.map((n,i)=>`<option value="${i}">${n}</option>`).join('');$('mtime').innerHTML=TIMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
- $('mseason').onchange=e=>{set.season=+e.target.value;ui()};$('mtime').onchange=e=>{set.time=+e.target.value;ui()};$('mfish').onchange=e=>{target=e.target.value;ui()};
+ $('mseason').onchange=e=>{set.season=+e.target.value;ui()};$('mtime').onchange=e=>{set.time=+e.target.value;ui()};$('mfish').onchange=e=>{target=e.target.value;if(target&&!L.has.includes(target))next();else ui()};
  const zoom=(f,X,Y)=>{const c=cv();X??=c.clientWidth/2;Y??=c.clientHeight/2;const a=toMap(X,Y);view.k=clamp(view.k*f,1,6);const b=toMap(X,Y);view.x+=a[0]-b[0];view.y+=a[1]-b[1];draw()};
  $('mzin').onclick=()=>zoom(1.6);$('mzout').onclick=()=>zoom(1/1.6);
  const P=new Map();let mv=0;const c=cv(),loc=e=>{const r=c.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};

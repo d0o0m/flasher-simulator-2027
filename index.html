@@ -48,10 +48,13 @@ input:disabled{opacity:.4}
 .keys{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr))}.keys button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.opts button{padding:5px 1px;font-size:14px}.keys button{padding:6px 2px;font-size:15px}
 .pad{grid-area:pad;min-height:64px;border-radius:12px;background:repeating-linear-gradient(90deg,#0000 0 9px,#0004 9px 11px),linear-gradient(#b98a57,#8a6038 55%,#6b4726);box-shadow:inset 0 2px 1px #ffffff40,inset 0 -6px 12px #0006,0 2px 5px #0009;display:grid;place-items:center;text-align:center;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:6px;color:#1a0e05;overflow:hidden}.pad b{display:block;font:700 22px/1.1 "Barlow Condensed",sans-serif}.pad span{display:block;font-size:14px;line-height:1.2;font-weight:600}
 .pad.on{cursor:grabbing;filter:brightness(1.15)}
-#reel{grid-area:reel;position:relative;display:grid;grid-template:minmax(0,1fr) 24px/1fr 1fr;border-radius:12px;min-width:0}#hookv{grid-column:1/-1;background:#0a0e10c7;border-radius:0 0 11px 11px;font:700 17px/24px "Barlow Condensed",sans-serif;text-align:center;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #000}#up{position:relative}#set{grid-area:set}
+#reel{grid-area:reel;position:relative;display:grid;grid-template:minmax(0,1fr) 24px/1fr 1fr;border-radius:12px;min-width:0}#hookv{grid-column:1/-1;background:#0a0e10c7;border-radius:0 0 11px 11px;font:700 17px/24px "Barlow Condensed",sans-serif;text-align:center;white-space:nowrap;color:#fff;text-shadow:0 1px 3px #000}#up{position:relative}
 .r3d#reel button{background:none;border:0;box-shadow:none;min-height:0;padding:5px 6px;display:flex;align-items:flex-end;border-radius:12px 12px 0 0;touch-action:none}.r3d#reel #up{justify-content:flex-end}.r3d#reel button span{font-size:13px;line-height:1;background:#0a0e10d9;border-radius:6px;padding:3px 6px;color:#fff}.r3d#reel .cue,.r3d#reel .tip{box-shadow:inset 0 0 0 2px var(--hot),inset 0 0 16px #ff6a2b77!important}
-.act{position:absolute;z-index:5;left:0;right:var(--side);bottom:0;margin:auto;max-width:680px;display:grid;grid-template:"reel pad set" clamp(118px,17dvh,146px)/136px minmax(0,1fr) 84px;gap:8px;padding:8px 12px max(10px,env(safe-area-inset-bottom))}.act button{min-height:46px;padding:4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#set{background:linear-gradient(#ff8248,#e4501a);border-color:#a93a10;color:#1b0a03;font:700 24px/1 "Barlow Condensed",sans-serif}
+.act{position:absolute;z-index:5;left:0;right:var(--side);bottom:0;margin:auto;max-width:680px;display:grid;grid-template:"reel pad" clamp(118px,17dvh,146px)/136px minmax(0,1fr);gap:8px;padding:8px 12px max(10px,env(safe-area-inset-bottom))}.act button{min-height:46px;padding:4px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.pad.now{background:linear-gradient(#ff8c4d,#e4501a);box-shadow:0 0 0 3px #ffd0a8,0 0 26px #ff6a2b}.pad.now b{font-size:30px}
+#jig{display:none;position:relative;width:min(100%,340px);height:28px;grid-template-columns:repeat(4,1fr);align-items:center;text-align:center;border-radius:14px;background:linear-gradient(90deg,#33434d 0 25%,#2c6b45 25% 50%,#8a6a1c 50% 75%,#93311d 75%);overflow:hidden;font:600 14px/1 Barlow,sans-serif;color:#ffffffb0;box-shadow:0 1px 4px #0008}.jigs:not(.open) #jig{display:grid}
+#jigp{position:absolute;top:0;bottom:0;width:4px;border-radius:2px;background:#fff;box-shadow:0 0 6px #000c;transition:left .3s linear}#jig[data-k="0"] span:nth-of-type(1),#jig[data-k="1"] span:nth-of-type(2),#jig[data-k="2"] span:nth-of-type(3),#jig[data-k="3"] span:nth-of-type(4){color:#fff;font-weight:700;text-shadow:0 0 5px #000a}
+@media(min-height:521px){#coach{min-height:60px;display:grid;place-items:center}}
 #fight{display:none}.fighting #fight{display:block;width:min(100%,460px);background:#0c1113c7;border-radius:12px;padding:8px 14px 10px;font-weight:600;font-size:15px}
 .bar{height:16px;border-radius:8px;background:linear-gradient(90deg,#3a464c 0 18%,#4f9b62 24% 72%,#d8391f 80%);box-shadow:inset 0 2px 5px #0009;position:relative;margin:8px 0 4px}
 .bar i{position:absolute;top:-6px;width:6px;height:28px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 2px 4px #000}
@@ -86,7 +89,7 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
  .act{transition:none}
 }
 @media(min-width:900px) and (min-height:700px){.tabs button:not(#pclose){display:none}#pclose{margin-left:auto}.panel section{display:grid!important;gap:12px}.panel section+section{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}}
-@media(max-height:520px){.act{grid-template:"reel pad set" 112px/150px minmax(0,1fr) 110px;padding-block:6px}.pad{min-height:50px;padding:2px 6px}.pad span{font-size:13px}#coach{font-size:15px;padding:5px 12px}}
+@media(max-height:520px){.act{grid-template:"reel pad" 112px/150px minmax(0,1fr);padding-block:6px}.pad{min-height:50px;padding:2px 6px}.pad span{font-size:13px}#coach{font-size:15px;padding:5px 12px}}
 #splash{position:fixed;inset:0;z-index:60;overflow:hidden;background:#07202e;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(6dvh,env(safe-area-inset-top)) 22px max(4.5dvh,env(safe-area-inset-bottom));transition:opacity .55s,visibility 0s .55s}
 #splash.gone{opacity:0;visibility:hidden}
 #splash picture{position:absolute;inset:0}#splash img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 72%;animation:drift 16s ease-out both}
@@ -131,6 +134,7 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
  </section>
  <div class="hud"><header><h1>Flasher Simulator 2027</h1><button id="spot" aria-label="Open the lake map"></button><button id="cam" aria-pressed="false">Camera</button><button id="guideb">Guide</button></header>
   <div id="coach"><span id="msg">Dropping down.</span></div>
+  <div id="jig" role="img" aria-label="Your jigging: still"><i id="jigp"></i><span>Still</span><span>Gentle</span><span>Lively</span><span>Hard</span></div>
   <div id="fight">Line tension<div class="bar" role="img" aria-label="Line tension"><i id="ten"></i></div></div></div>
  <div id="chips"><button id="bktb" hidden><small id="bktt"></small><span id="bktn"></span></button><button id="seeb"><small>Help me read this</small><span>What am I seeing?</span></button></div>
  <div class="panel" id="panel" data-tab="0">
@@ -143,7 +147,7 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
   <section class="more" aria-label="Options"><div class="opts"><button id="tilt" aria-pressed="false">Tilt<small>Off</small></button><button id="buzz">Buzz<small></small></button><button id="snd">Sound<small></small></button><button id="hint">Coach<small></small></button><button id="night">Night<small></small></button></div>
   </section>
  </div>
- <div class="act"><div class="pad" id="pad"><div><b id="gript">Rod grip</b><span id="gripd">Slide to jig, flick up to set</span></div></div><div id="reel"><button id="down" aria-label="Out: hold to let line out"><span>Out</span></button><button id="up" aria-label="In: hold to wind line in"><span>In</span></button><b id="hookv"></b></div><button id="set">Set hook</button></div>
+ <div class="act"><div class="pad" id="pad"><div><b id="gript">Rod grip</b><span id="gripd">Slide to jig, flick up to set</span></div></div><div id="reel"><button id="down" aria-label="Out: hold to let line out"><span>Out</span></button><button id="up" aria-label="In: hold to wind line in"><span>In</span></button><b id="hookv"></b></div></div>
 </main>
 <dialog id="guide" aria-label="Guide"><button id="gclose">Close</button><div class="lower">
  <div><h2>Reading the dial</h2><button id="ghow" style="margin-top:12px">How to play</button><div class="reads" id="reads"></div></div>
@@ -174,7 +178,7 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
   <li><b>Look first.</b> Give it a few seconds. If nothing shows above the bottom, you can drill somewhere else.</li>
   <li><b>Drop your lure.</b> Hold <b>Out</b> on the spool side of the reel. The bail opens and your lure sinks, so watch it on the dial. Let go a foot or two off the bottom. Hold <b>In</b> on the handle side to wind it back up.</li>
   <li><b>Work the fish.</b> Tip your phone to jig. Jig harder to call fish in, then slow right down when a mark comes close.</li>
-  <li><b>Set the hook.</b> Light taps are a nibble, so wait. When the rod tip loads up, tap Set hook. Too thin a mark? Leave it alone and it will let go.</li>
+  <li><b>Set the hook.</b> Light taps are a nibble, so wait. When the rod tip loads up, snap the phone up quickly. You can also flick your thumb up on the rod grip, or lift it and tap the grip. Too thin a mark? Leave it alone and it will let go.</li>
   <li><b>Bring it up.</b> Hold <b>In</b> on the reel, and let go when the fish runs.</li>
   <li><b>Keep it or let it go.</b> The catch screen shows what the fish is worth and how full your bucket is.</li></ol>
   <p>The Coach at the top of the screen tells you what to do next. Turn it off under Options when you want to read the dial on your own.</p></section>
@@ -186,7 +190,8 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
   <li><b>Lead them up:</b> an interested fish will follow the lure up off the bottom. Tap <b>In</b> or lift slowly, and watch its mark climb. Hold In too long and you pull the lure away from it.</li>
   <li><b>Make them bite:</b> when a mark comes close, barely move it, or lift slowly. Lake trout are the exception, so keep it moving fast for them.</li>
   <li><b>Hang on:</b> now and then a lake trout or pike sees a hard-working lure, comes screaming up and hammers it. Most of them hook themselves, so let that first run go, then hold <b>In</b>.</li>
-  <li><b>Set the hook:</b> snap the phone up when you feel the bite or hear the rattle bell, or tap Set hook.</li></ul>
+  <li><b>Set the hook:</b> snap the phone up when you feel the bite or hear the rattle bell. Flicking your thumb up on the rod grip, or tapping it, works too.</li>
+  <li><b>Jigging meter:</b> the bar under the coaching tip shows if your jigging reads as still, gentle, lively or hard. Lively calls fish in. Gentle or still gets the bite.</li></ul>
   <p>Fish react to how the lure is really moving, and the rod grip shows how hard you are jigging: still, gentle, lively or hard. If motion is blocked, or you are on a computer, slide the rod grip up and down instead. You can turn Tilt off under Options.</p></section>
  <section><h3>What is real and what is not</h3><p>Range, gain, beam width, fish size and fish hidden tight to the bottom all change the dial much as they do on a real unit. The controls are modeled on the Humminbird ICE-55. This is not made by or affiliated with Humminbird. The lakes are made up, and the fish are simplified and bite more often than real ones.</p></section>
 </div><div class="hfoot"><button id="hplay">Start fishing</button></div></dialog>
