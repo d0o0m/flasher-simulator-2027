@@ -191,7 +191,8 @@ function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.4
 let told=0;
 // how fast line moves while the reel is held, in ft a second. It starts gently for small changes, builds fast, and eases off just above bottom
 const lineV=()=>hold<0?Math.min(Math.max(11,G.b/4),3+holdT*14):Math.min(Math.max(5.5,G.b/7)*Math.sqrt(LURES[set.lure].fall/3),2.5+holdT*5)*clamp((G.b-G.z)/5,.25,1);
-function lower(dt){const old=G.z,v=lineV();if(hold)holdT+=dt;
+function lower(dt){const old=G.z,v=G.z<1.4?2:lineV();if(hold)holdT+=dt; // slow and steady through the hole itself
+
  const go=hold;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-v*dt,0);
  G.vz=(G.z-old)/dt;G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));
  if(G.z>=G.b&&old<G.b){hold=0;G.mud=6;say('On the bottom. Reel up a foot or two so fish can find it.',5)}
@@ -275,7 +276,10 @@ function hookUp(f,slam){flash('on',slam?'SLAMMED IT! Fish on!':'FISH ON!',1.6);b
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
  if(f)hookUp(f)
  else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the BITE flash.':'Nothing there. Wait for a mark to slide up into your jig.')}}
-function fight(dt){const F=G.fight;F.t=(F.t||0)+dt;if(F.t>.6&&!F.run&&!hold&&!F.auto){F.auto=1;FL.padWind?.()}const f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]),big=clamp((f.len-s.len[0])/(s.len[1]-s.len[0]),0,1),tire=Math.max(.35,1-F.t/(25+35*big)); // big: 0 for the smallest of its kind, 1 for a trophy. Every fish tires as the fight goes on
+function fight(dt){const F=G.fight;
+ // with the camera on, a beaten fish is seen going up through the hole before the card opens
+ if(F.out!=null){F.out+=dt;const L=F.f.len/12,q=clamp(F.out/(1.2+.12*L),0,1);F.up=(1.9+L)*q*q*(3-2*q);G.vz=0;if(q>=1)land(F);return}
+ F.t=(F.t||0)+dt;if(F.t>.6&&!F.run&&!hold&&!F.auto){F.auto=1;FL.padWind?.()}const f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]),big=clamp((f.len-s.len[0])/(s.len[1]-s.len[0]),0,1),tire=Math.max(.35,1-F.t/(25+35*big)); // big: 0 for the smallest of its kind, 1 for a trophy. Every fish tires as the fight goes on
  F.runT-=dt;if(F.runT<0){F.slam=0;F.run=F.run?0:1;F.runT=F.run?rnd(.7,1.8)*(1+.6*big)*(.5+.5*tire):rnd(1.2,3)*(1-.25*big)}
  // a good fish finds one more run when it sees the hole
  if(big>.45&&!F.bolt&&f.z<Math.min(7,G.b*.4)){F.bolt=1;F.run=1;F.runT=rnd(1.4,2)*(.8+.5*big);say('It saw the hole! Let it go.',2)}
@@ -286,7 +290,8 @@ function fight(dt){const F=G.fight;F.t=(F.t||0)+dt;if(F.t>.6&&!F.run&&!hold&&!F.
  F.over=Math.max(0,F.over+(F.ten>.78?dt*(F.slam?.5:1):(.24*big-.45)*dt)); // strain adds up over the fight and only eases slowly
  F.slack=F.ten<.18?F.slack+dt:0;G.bend=F.ten;$('ten').style.left=clamp(F.ten,0,1)*100+'%';
  if(F.over>(1.25-.52*big)*(F.lim??=rnd(.8,1.2))){end('');redrop();flash('miss','The line snapped!',1.8);say('Let go of the reel when a fish runs. A new lure is tied on, so hold Out to send it down.',7)}else if(F.slack>3.5)end('Slack line, and it shook free. Keep some reel on it.');
- else if(f.z<1.2){const lb=f.len**3/s.k,top=Math.max(0,...log.filter(l=>l.id==f.id).map(l=>l.len)),c={id:f.id,len:+f.len.toFixed(1),lb:+lb.toFixed(lb<1?2:1),at:SPOT.n};
+ else if(f.z<1.2){if(cam&&FL.draw){Object.assign(F,{out:0,run:0,ten:.45});buzz([60,60,60]);say('Up through the hole it comes!',2)}else land(F)}}
+function land(F){{const f=F.f,s=SP[f.id],lb=f.len**3/s.k,top=Math.max(0,...log.filter(l=>l.id==f.id).map(l=>l.len)),c={id:f.id,len:+f.len.toFixed(1),lb:+lb.toFixed(lb<1?2:1),at:SPOT.n};
   buzz([60,60,60,60,220]);log.unshift(c);log=log.slice(0,200);LK.caught();save();drawLog();end('');$('cardh').textContent=c.len+' in '+s.n.toLowerCase();const sc=scoring(),ok=!sc||room(c.id);$('keep').disabled=!ok;$('keep').textContent=ok?'Keep it':'Limit reached';$('cards').hidden=!sc;
   if(sc)$('cards').textContent=ok?`Worth ${points(c.id,c.len)} points${inBkt(c.id)?'':`, plus ${BONUS} for a new species`}. Bucket: ${trip.b.length} of ${SLOTS}.`:`You already kept your limit of ${LIM[c.id]} ${s.n.toLowerCase()}, so this one goes back.`;
   $('cardp').textContent=`About ${c.lb} lb. ${top?c.len>top?'Your biggest yet.':`Your best is ${top} in.`:'Your first one.'}${ok&&SPOT.b>30&&F.from>30?' Fish pulled up from deeper than 30 ft rarely survive release, so the Anglers\' Guide says not to catch and release there.':''}`;

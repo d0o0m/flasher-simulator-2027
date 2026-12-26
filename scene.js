@@ -219,9 +219,25 @@ const lures=[g=>{add(g,new T.SphereGeometry(.036,24,18),phy({color:0xe08a1c,meta
   fin([[0,0],[-.062,.036],[-.044,0],[-.062,-.036]],-.125,0);fin([[0,0],[-.03,.026],[-.045,0]],0,.027);fin([[0,0],[-.028,-.02],[-.036,0]],-.03,-.026);
   for(const z of[1,-1])add(m,new T.SphereGeometry(.0065,12,8),phy({color:0x0a0a0a,clearcoat:1}),.1,.007,z*.0135);
   m.position.set(-.135,-.026,0);m.rotation.z=.16;g.add(m);hook(g,-.05,-.03,1.05,Math.PI)}].map(f=>{const g=new T.Group();f(g);g.scale.setScalar(1.35);g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.envMap=S.environment;o.material.envMapIntensity=1.1}});U.add(g);return g});
-let lean=0,mk=0,my=0,sx=0,side=1,wasRun=0;
+let lift=0,lean=0,mk=0,my=0,sx=0,side=1,wasRun=0;
 // the same lures hanging from the rod tip, before they go down the hole
 const hung=lures.map(l=>{const g=l.clone();g.scale.setScalar(1.25);g.visible=false;g.traverse(o=>{o.castShadow=true});S.add(g);return g});
+// the ice at the very top, cut open through the middle of the hole so the lure and the fish are seen going through it. Water level is 0
+const ICE=-1.2,BORE=.46,iceG=new T.Group();U.add(iceG);R.localClippingEnabled=true;for(const o of[motes,...rays])o.material.clippingPlanes=[new T.Plane(new T.Vector3(0,-1,0),ICE)]; // specks and light stay under the ice
+
+const iceS=(()=>{const slab=(a,b,r)=>{const s=new T.Shape();s.moveTo(-16,0);s.lineTo(-r,0);s.absarc(0,0,r,Math.PI,0,true);s.lineTo(16,0);s.lineTo(16,16);s.lineTo(-16,16);s.closePath();const g=new T.ExtrudeGeometry(s,{depth:b-a,bevelEnabled:false,curveSegments:24}).rotateX(-Math.PI/2);g.translate(0,a,0);const p=g.attributes.position,u=g.attributes.uv;for(let i=0;i<p.count;i++)u.setXY(i,(p.getX(i)-p.getZ(i))*.2,(p.getY(i)-a)/(b-a));return g};
+ const c=document.createElement('canvas');c.width=1024;c.height=256;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#d3ecf5');g.addColorStop(.3,'#8fc3d6');g.addColorStop(1,'#3c86a0');x.fillStyle=g;x.fillRect(0,0,1024,256);
+ const r=(n=>()=>(n=(n*16807)%2147483647)/2147483647)(77);for(let i=0;i<260;i++){x.fillStyle=`rgba(255,255,255,${.1+r()*.3})`;x.beginPath();x.ellipse(r()*1024,20+r()*230,1+r()*2.2,2+r()*7,0,0,7);x.fill()}
+ x.lineWidth=1.3;for(let i=0;i<16;i++){let a=r()*1024,b=r()*120;x.strokeStyle=`rgba(255,255,255,${.18+r()*.3})`;x.beginPath();x.moveTo(a,b);for(let k=0;k<5;k++)x.lineTo(a+=(r()-.5)*46,b+=10+r()*22);x.stroke()}
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=T.RepeatWrapping;
+ const ice=new T.MeshBasicMaterial({map:t}),snow=new T.MeshBasicMaterial({color:0xf2f6fa,fog:false}),sky=new T.MeshBasicMaterial({fog:false,map:canv(1024,256,x=>{const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#8f9aa6');g.addColorStop(.75,'#fff');x.fillStyle=g;x.fillRect(0,0,1024,256);x.fillStyle='#39464a';x.beginPath();x.moveTo(0,256);for(let i=0;i<=1024;i+=3)x.lineTo(i,i%6?250-r()*4-5*Math.sin(i*.02):238-r()*9-5*Math.sin(i*.02));x.lineTo(1024,256);x.fill()})}),
+  wat=new T.MeshBasicMaterial({transparent:true,depthWrite:false,fog:false,map:canv(128,256,x=>{const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#2f8f98');g.addColorStop(1,'#1c6a6a');x.fillStyle=g;x.fillRect(0,0,128,256);const h=x.createLinearGradient(0,0,128,0);h.addColorStop(0,'#06303ccc');h.addColorStop(.2,'#06303c00');h.addColorStop(.8,'#06303c00');h.addColorStop(1,'#06303ccc');x.fillStyle=h;x.fillRect(0,0,128,256)})});
+ iceG.add(new T.Mesh(slab(ICE,.1,BORE),ice),new T.Mesh(slab(.1,.27,BORE+.05),snow));
+ const s=new T.Mesh(new T.PlaneGeometry(60,14),sky);s.position.set(0,7.1,-15.5);iceG.add(s);
+ // the water standing in the hole, seen through the cut
+ const w=new T.Mesh(new T.PlaneGeometry(BORE*2,-ICE),wat);w.position.set(0,ICE/2,-.01);iceG.add(w);const e=new T.Mesh(new T.PlaneGeometry(BORE*2,.018),new T.MeshBasicMaterial({color:0xe6fbff,transparent:true,opacity:.8,fog:false}));e.position.set(0,0,-.005);iceG.add(e);
+ return{ice,snow,sky,wat}})();
+const uline2=add(U,new T.CylinderGeometry(.0035,.0035,6,6),new T.MeshBasicMaterial({color:0xdff5ee,transparent:true,opacity:.55}));uline2.position.y=ICE+3;
 const uline=add(U,new T.CylinderGeometry(.0035,.0035,8,6),new T.MeshBasicMaterial({color:0xdff5ee,transparent:true,opacity:.55}));
 // where each lure's hook sits below its line tie, in feet
 const HOOK=[[.03,-.11],[.03,-.36],[.03,-.2],[-.03,-.08],[-.03,-.09]],MO=V(),HP=V();
@@ -230,13 +246,16 @@ const live=new Map(),pool={};
 setTimeout(()=>Object.keys(FL.SPOT.mix).forEach((id,i)=>setTimeout(()=>{if(pool[id]?.length)return;const o=makeFish(R,id);o.userData.id=id;o.visible=false;U.add(o);(pool[id]??=[]).push(o);R.compile(U,uc)},i*200)),700);
 function under(t,d){const G=FL.G,k=Math.min(1,G.b/90),dep=Math.min(1,G.z/60),br=1-dep*.72;
  uBack.hi.value.setRGB(.2*br,.52*br,.45*br);uBack.lo.value.setRGB(.012+.03*br,.05+.09*br,.055+.075*br);U.fog.color.setRGB(.025+.035*br,.09+.12*br,.09+.1*br);uSun.intensity=.9+2.3*br;uHemi.intensity=.5+1.1*br;
- const jy=-G.z;uc.position.y+=(Math.max(jy-.15,-G.b+.75)-uc.position.y)*(Math.abs(uc.position.y-jy)>4?1:Math.min(1,d*(2.5+Math.abs(G.vz))));uc.position.x=Math.sin(t*.0003)*.12;uc.position.z=4.7;uc.lookAt(0,uc.position.y-.05,0);
+ // out of the water the lure hangs over the hole; a landed fish is lifted out by F.up
+ const up=G.fight?.up||0,air=G.drop&&!G.z?.62:0;lift+=(air-lift)*Math.min(1,d*6);
+ {const e=FL.set.time,lit=[1,.72,.3][e];iceG.visible=uc.position.y>-6;iceS.ice.color.setScalar(.95*lit);iceS.snow.color.setRGB(.93*lit,.95*lit,Math.min(1,lit*1.02+.04));iceS.sky.color.set(['#b4d2e6','#d9986c','#14233c'][e]);iceS.wat.color.setScalar([1,.85,.55][e])}
+ const jy=-G.z+lift+up,cy=air?.3:up?Math.min(.35,-.75+up*.45):Math.min(-.7,Math.max(jy-.15,-G.b+.75));uc.position.y+=(cy-uc.position.y)*(Math.abs(uc.position.y-jy)>4?1:Math.min(1,d*(2.5+Math.abs(G.vz))));uc.position.x=Math.sin(t*.0003)*.12;uc.position.z=4.7;uc.lookAt(0,uc.position.y-.05,0);
  dome.position.copy(uc.position);uSun.position.set(1.5,jy+8,4.5);uSun.target.position.set(0,jy,0);bed.position.y=-G.b;weed.visible=!!FL.SPOT.w;wT.value=t*.0012;
  lean+=(Math.max(-.45,Math.min(.45,-G.vz*.12))-lean)*.15; // nose lifts on the pull, dips on the drop
  const F=G.fight;if(F){if(F.run&&!wasRun)side=-side;wasRun=F.run}else wasRun=0;
  // a running fish swims off to one side and drags the line with it, first one way and then the other
- {const to=F?.run?side*1.55+.18*Math.sin(t*.006):0;sx+=(to-sx)*Math.min(1,d*(F?.run?3.2:2))}
- lures.forEach((l,i)=>{l.visible=i==FL.set.lure;l.position.set(sx,jy,0);l.rotation.y=Math.sin(t*.0011)*.9;l.rotation.z=i==2?Math.max(-.5,Math.min(.5,G.vz*.12)):i==3?lean:0});{const y0=jy+(FL.set.lure==3?-.005:.1),h=Math.abs(sx)>.01?Math.max(1.5,Math.min(4.5,G.z)):8;uline.scale.y=Math.hypot(sx,h)/8;uline.position.set(sx/2,y0+h/2,0);uline.rotation.z=Math.atan2(sx,h)}
+ {const to=F?.run?(side*1.55+.18*Math.sin(t*.006))*Math.max(0,Math.min(1,(G.z-1.4)/2)):0;sx+=(to-sx)*Math.min(1,d*(F?.run?3.2:2))}
+ lures.forEach((l,i)=>{l.visible=i==FL.set.lure;l.position.set(sx,jy,0);l.rotation.y=Math.sin(t*.0011)*.9;l.rotation.z=i==2?Math.max(-.5,Math.min(.5,G.vz*.12)):i==3?lean:0});{const y0=jy+(FL.set.lure==3?-.005:.1),bent=Math.abs(sx)>.01&&ICE-y0>.2,h=bent?Math.min(4.5,ICE-y0):8;uline2.visible=bent;if(!bent)sx*=.8;uline.scale.y=Math.hypot(sx,h)/8;uline.position.set(sx/2,y0+h/2,0);uline.rotation.z=Math.atan2(sx,h)}
  motes.position.set(0,uc.position.y,0);{const p=motes.geometry.attributes.position;for(let i=0;i<p.count;i++){let y=p.getY(i)-d*(.03+i%7*.008);if(y<-3.5)y+=7;p.setY(i,y);p.setX(i,p.getX(i)+Math.sin(t*.0004+i)*d*.03)}p.needsUpdate=true}
  const hk=HOOK[FL.set.lure],at=G.fight||G.fish.find(f=>f.bite||f.nib>0);mk+=((at?1:0)-mk)*Math.min(1,d*(at?14:4));if(mk>.01){const l=lures[FL.set.lure],o=at&&live.get(at.f||at),dir=o?o.userData.dir??1:1;if(at){const y=dir<0?Math.PI:0;my+=(y-my)*Math.min(1,d*9)}l.rotation.y+=(my-l.rotation.y)*mk;if(FL.set.lure>1)l.rotation.z+=((F?.run?.1:F?1.05:.35)-l.rotation.z)*mk} // in a fish's mouth the lure stops spinning and its tail lies back down the throat
  rays.forEach((r,i)=>{r.position.y=uc.position.y+1.8;r.material.opacity=(.05+.05*Math.sin(t*.0006+i*2))*br*1.6});
@@ -245,7 +264,7 @@ function under(t,d){const G=FL.G,k=Math.min(1,G.b/90),dep=Math.min(1,G.z/60),br=
   const L=f.len/12,D=o.userData,cruise=f.st!='look'&&f.st!='charge',want=G.fight?.run?side:G.fight?1:cruise?Math.sign(f.st=='leave'?f.side:f.vx)||1:f.x>=0?-1:1;D.dir??=want;D.dir+=(want-D.dir)*Math.min(1,d*(G.fight?6:2.2));
   const back=cruise?0:1,yaw=(1-D.dir)/2*Math.PI;const bit=G.fight||f.bite||f.nib>0;D.b=(D.b??back)+(back-(D.b??back))*Math.min(1,d*(bit?14:1.5));D.k=(D.k||0)+((bit?1:0)-(D.k||0))*Math.min(1,d*(bit?14:3));
   o.scale.setScalar(L);const nose=L*.5*D.b;o.position.set(f.x-Math.cos(yaw)*nose,-f.z-.05,-.9*(1-D.b)*(.5+(f.len*7%5)/3)+Math.sin(yaw)*nose);
-  const p=G.fight?.run?-.22:G.fight?1.1:Math.max(-.6,Math.min(f.st=='charge'?1.05:.6,-(f.vz||0)*.5));D.p=(D.p||0)+(p-(D.p||0))*Math.min(1,d*(f.st=='charge'?9:G.fight?5:3));const pull=G.fight?.run?.3*Math.sin(t*.0045):0;o.rotation.set(0,yaw+.16*Math.sin(t*.0007+f.len)*(1-D.k*.6)+pull,D.p+pull*.3,'YXZ');
+  const p=G.fight?.run?-.22:up?1.5:G.fight?1.1:Math.max(-.6,Math.min(f.st=='charge'?1.05:.6,-(f.vz||0)*.5));D.p=(D.p||0)+(p-(D.p||0))*Math.min(1,d*(f.st=='charge'?9:G.fight?5:3));const pull=G.fight?.run?.3*Math.sin(t*.0045):0;o.rotation.set(0,yaw+.16*Math.sin(t*.0007+f.len)*(1-D.k*.6)+pull,D.p+pull*.3,'YXZ');
   // hang the fish by its mouth, not its middle: the snout meets the hook however long the fish is and whichever way it tips
   if(D.k>.01){MO.set(.485*L,-.012*L,0).applyEuler(o.rotation);o.position.lerp(HP.set(sx+hk[0]-MO.x,jy+hk[1]-MO.y,-MO.z),D.k)}
   const sp=G.fight?13:f.bite?9:Math.min(24,3+Math.abs(f.vz||0)*5);D.sw.t.value+=d*sp;D.sw.a.value=G.fight?.05:.02+Math.min(.02,Math.abs(f.vz||0)*.02)}}
