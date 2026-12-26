@@ -555,5 +555,7 @@ function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))|
  L.fish=()=>{const f={hot:0,cool:1e9,id:'walleye',len:23,e:echoOf('walleye',23),climb:20,big:.6,x:.3,z:G.b-1.6,home:1.6,vx:0,vz:0,st:'look',int:.35,mood:1,age:0,side:1,pass:.3,bite:0,nib:0};G.fish=[f];return f};
  L.ready=()=>{G.drop=0;hold=0;set.hook=G.line=G.z;ui();lay()};L.key=()=>{if(U.fn=='gain')U.fnT=9};
  L.info=()=>({open,range:rangeFt(G.b),off:off(),long:tooLong(),gain:set.gain,want:Math.min(16,wantGain()+2),fn:U.fn,hold,tilt,wish:set.tilt,lay});L.close=()=>sheet(0)}
+// a last guard: drop any selection the browser starts anyway
+for(const e of['selectstart','dragstart'])document.addEventListener(e,v=>v.preventDefault());document.addEventListener('selectionchange',()=>{const s=getSelection();if(s&&!s.isCollapsed)s.removeAllRanges()});
 const H=window.claude?.hot;H?.snapshot?.(()=>({set,log,holes,trip,best}));H?.ready?H.ready(start):start(H?.data);
 }
