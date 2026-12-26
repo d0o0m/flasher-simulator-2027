@@ -50,5 +50,5 @@ window.SND=(()=>{
   if((gt-=dt)<0){gt=rnd(1.8,4.5);const g=Math.random()**1.4;gust.gain.setTargetAtTime(.1+.17*g,t,rnd(.8,1.8));whis.g.gain.setTargetAtTime(.02+.1*g*g,t,1.4);whis.frequency.setTargetAtTime(620+rnd(0,120)+300*g,t,1.6)}
   if(ring>0&&(next-=dt)<0){next=rnd(.5,1.5)/(3+13*ring);ding(.12+.5*ring)}else if(!(ring>0))next=0}
  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(on)ac.resume()});
- for(const e of['pointerup','click'])addEventListener(e,()=>{if(on&&ac&&ac.state!='running'&&!document.hidden)ac.resume()},true);
+ for(const e of['pointerdown','touchend','pointerup','click','keydown'])addEventListener(e,()=>{if(on&&ac&&ac.state!='running'&&!document.hidden)ac.resume()},true);
  return{set,wake,tick,music,get live(){return!!ac&&ac.state=='running'},ding,click,get ac(){return ac},get out(){return out}}})();

@@ -352,7 +352,7 @@ for(const[k,st]of[['range',27.7],['select',14]]){const e=$('d-'+k);let a0=null,a
 for(const k in KEYS)for(const e of[$('key-'+k),$('h-'+k)]){let t=0,held=0;const off=()=>{clearTimeout(t);setTimeout(()=>{if(FL.press==k)FL.press=''},130)};
  e.onpointerdown=()=>{held=0;FL.press=k;clearTimeout(t);if(HOLD[k])t=setTimeout(()=>{held=1;if(!dead0())HOLD[k]()},650)};e.onpointerup=e.onpointerleave=e.onpointercancel=off;e.oncontextmenu=v=>v.preventDefault();
  e.onclick=()=>{acted=1;if(!held){click(15);if(!dead0())KEYS[k]()}held=0}}
-const cyc=id=>$(id).onclick=()=>{set[id]=1-set[id];ui();save();if(id=='snd')SND.set(set.snd);if(id=='buzz')buzz([40,60,120])};['snd','hint','buzz'].forEach(cyc);$('night').onclick=()=>{set.time=set.time==2?0:2;set.night=set.time==2?1:0;SPOT=LK.current();ui();save()};
+const cyc=id=>$(id).onclick=()=>{set[id]=1-set[id];ui();save();if(id=='snd'){SND.set(set.snd);mute()}if(id=='buzz')buzz([40,60,120])};['snd','hint','buzz'].forEach(cyc);$('night').onclick=()=>{set.time=set.time==2?0:2;set.night=set.time==2?1:0;SPOT=LK.current();ui();save()};
 if(!HAP)$('buzz').disabled=true;
 /* tilt to jig: raising the top of the phone lifts the rod tip, a quick upward snap sets the hook */
 {let on=0,held=0,zero=null,seen=0,lastA=null,lastT=0,perm=null,cool=0;const b=$('tilt'),lbl=t=>b.querySelector('small').textContent=t;
@@ -468,16 +468,15 @@ function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;SND.music(sp
 // title screen: the game waits underneath until it is tapped away
 let splash=1,onplay;rig.inert=true;
 const go=free=>{if(!splash)return;splash=0;SND.set(set.snd);if(set.tilt&&navigator.maxTouchPoints)FL.tilt.begin(1);awake();set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');onplay?.()};
-// phones hold all sound back until the first tap, so any tap on the title screen starts the music
-const mute=()=>{const b=$('mute'),t=set.snd?SND.live?'Sound on':'Tap for music':'Sound off';if(b.textContent!=t)b.textContent=t};
-addEventListener('click',e=>{if(splash&&set.snd&&e.target.id!='mute'&&!SND.live)SND.set(1);setTimeout(mute,250)},true);
-$('mute').onclick=()=>{if(set.snd&&!SND.live)SND.set(1);else{set.snd=1-set.snd;SND.set(set.snd);ui();save()}setTimeout(mute,250)};
+// music starts with the page wherever the browser allows it. Phones hold sound back until the first touch, so there it starts on that touch
+const mute=()=>document.querySelectorAll('.spk').forEach(b=>{b.setAttribute('aria-pressed',!set.snd);b.setAttribute('aria-label',set.snd?'Mute sound':'Turn sound on')});
+document.querySelectorAll('.spk').forEach(b=>b.onclick=()=>{set.snd=1-set.snd;SND.set(set.snd);ui();save();mute()});
 $('play').onclick=()=>go();$('freeb').onclick=()=>go(1);const how=()=>{$('hplay').parentNode.hidden=!splash;$('how').showModal();$('how').querySelector('.hbody').scrollTop=0};
 $('howb').onclick=$('ghow').onclick=how;$('hclose').onclick=()=>$('how').close();$('hplay').onclick=()=>{$('how').close();go()};
 function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))||{log:JSON.parse(localStorage.getItem('flasher-v1'))?.log}}catch{}if(s.set&&!('lite'in s.set))s.set.pal=0; // open on the palette most people know the unit by
  const o=d?.set?.gain&&'lite'in d.set?d:{...s,log:s.log||d?.log};
  for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
  if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0}}title();
- if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',3]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;mute();powerOff();newSpot(0,1);sheet(0);drawLog();requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+ if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',3]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;powerOff();newSpot(0,1);sheet(0);drawLog();mute();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
 const H=window.claude?.hot;H?.snapshot?.(()=>({set,log,holes,trip,best}));H?.ready?H.ready(start):start(H?.data);
 }
