@@ -89,7 +89,7 @@ function drawDial(x,w,t,still){
  if(!still||!buf){
  if(buf&&t-bufT<=(calm?160:45))return false;
  bufT=t;const E={b:G.b,sl:SPOT.sl,jig:G.z>.4?{z:G.z,e:LURES[set.lure].echo}:null,fish:G.fish,weeds:G.weeds,inter:[]};
- if(G.nb&&set.ir<G.nb.k)for(let k=0;k<4;k++)E.inter.push((G.nb.a+k*131+k*k*17)%N);
+ if(G.nb&&set.ir<G.nb.k)for(let k=0;k<4;k++)E.inter.push(sweep(k));
  buf=scan(E,set,N,m.at,m.seg);if(off())buf.fill(-99);
  if(U.zoom&&!off())buf.set(scan(E,set,m.h-6,i=>U.zt+i/(m.h-6)*m.zs,m.zs/m.h),3)} // zoomed water on the right half
  x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.globalAlpha=1;
@@ -472,19 +472,22 @@ function marks(){const L=[],Rg=rangeFt(G.b),c0=common(4,set),dz=dead(G.b,SPOT.sl
  if(G.b<=Rg)add('bed',G.b+Rg*.02,'Bottom',`Bottom, ${ds(G.b,1)}`,`The thick band that never moves. A fish within ${ds(dz,1)} of it is hidden inside the band${set.cone?', so try the narrow Beam to split it out':''}.`);
  else add('note',null,'','The bottom is not on the dial',`It is ${ds(G.b)} deep here, but the dial only reads to ${ds(Rg)}. Turn Range up.`);
  if(G.b*2<Rg&&common(G.b,set)>2)add('sky',G.b*2+Rg*.01,'Echo',`Second echo, ${ds(G.b*2)}`,'The same bottom again. The sound bounced to the ice and back twice. Ignore it.');
- if(G.nb&&set.ir<G.nb.k)add('note',null,'','Marks sweeping around the dial','Another angler\'s flasher nearby. Press Noise and turn Select up until they stop.');
+ if(G.nb&&set.ir<G.nb.k){add('noise',0,'Not fish','Spinning marks: another sonar','Someone nearby is running a flasher too, and yours is picking up its pings. That is interference, not fish. A fish holds at one depth, but these keep circling the dial. To clear them, press Noise, then turn Select up one click at a time until they stop.');L.at(-1).at=[0,1,2,3].map(sweep)}
  if(overGain()&&set.gain*1.04-14<=1.5)add('note',null,'','More gain than you need',`In ${ds(G.b)} of water the marks are strong already. Gain ${wantGain()+1} is plenty, and it shrinks the clutter and the fat marks.`);
  if(set.gain*1.04-14>1.5)add('note',null,'','Speckle all over','Gain is too high. Turn it down until only solid marks are left.');
  if(!n)add('note',null,'','No fish showing right now',G.drop?'Give it a few seconds. If nothing shows, you can still drop your lure and call them in.':'Jig with bigger strokes to call one in. If nothing comes for a few minutes, try another spot.');
  return L}
-const MK={sky:'#a9bac2',lure:'#ffffff',fish:'#ffb060',weed:'#7fdc7a',bed:'#ff6a55'};
+// where another flasher's pings land on the ring right now
+const sweep=k=>(G.nb.a+k*131+k*k*17)%N;
+const MK={noise:'#c9a2ff',sky:'#a9bac2',lure:'#ffffff',fish:'#ffb060',weed:'#7fdc7a',bed:'#ff6a55'};
 function see(){const c=$('seec'),r=Math.min(3,devicePixelRatio||1),dlg=$('see'),L=marks();dlg.showModal();const w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const x=c.getContext('2d');x.scale(r,r);
  const q=document.createElement('canvas');q.width=q.height=art.w||720;drawDial(q.getContext('2d'),q.width,0,1);const cx=w/2,cy=h/2,R0=Math.min(h/2-10,w/2-74);x.save();x.beginPath();x.arc(cx,cy,R0,0,7);x.clip();x.drawImage(q,cx-R0,cy-R0,R0*2,R0*2);x.restore();
  // names sit beside the dial, each with a line to its mark, nudged apart where they would touch
- const m=dialMap(),ang=z=>(m.h?(z/m.Rg*(m.h-8)+m.h+4)/N:z/m.Rg)*6.28319,P=L.filter(p=>p.z!=null&&p.z<=m.Rg*1.02).map(p=>{const a=ang(p.z);return{...p,a,s:Math.sin(a)>=0?1:-1,y:cy-Math.cos(a)*(R0+8)}});
+ const m=dialMap(),ang=z=>(m.h?(z/m.Rg*(m.h-8)+m.h+4)/N:z/m.Rg)*6.28319,NZ=L.find(p=>p.k=='noise')?.at.map(i=>(i+2.5)/N*6.28319)||[],P=L.filter(p=>p.z!=null&&p.z<=m.Rg*1.02).map(p=>{const a=p.at?NZ.reduce((a,b)=>Math.sin(b)-Math.abs(Math.cos(b))*.3>Math.sin(a)-Math.abs(Math.cos(a))*.3?b:a):ang(p.z);return{...p,a,s:Math.sin(a)>=0?1:-1,y:cy-Math.cos(a)*(R0+8)}});
  for(const s of[1,-1]){const g=P.filter(p=>p.s==s).sort((a,b)=>a.y-b.y);g.forEach((p,i)=>{if(i)p.y=Math.max(p.y,g[i-1].y+19)});let lim=h-10;for(let i=g.length;i--;){g[i].y=Math.max(12,Math.min(g[i].y,lim));lim=g[i].y-19}}
  x.textBaseline='middle';x.font='700 15px Barlow,sans-serif';for(const p of P){const ex=cx+p.s*(R0+13),mx=cx+Math.sin(p.a)*R0*.88,my=cy-Math.cos(p.a)*R0*.88;x.strokeStyle='#000a';x.lineWidth=4;const ln=()=>{x.beginPath();x.moveTo(mx,my);x.lineTo(cx+p.s*Math.max(Math.abs(Math.sin(p.a))*(R0+5),4),cy-Math.cos(p.a)*(R0+5));x.lineTo(ex,p.y);x.stroke()};ln();x.strokeStyle=x.fillStyle=MK[p.k];x.lineWidth=1.8;ln();x.beginPath();x.arc(mx,my,3.4,0,7);x.fill();x.textAlign=p.s>0?'left':'right';x.fillText(p.name,ex+p.s*4,p.y)}
- const u=$('seel');u.textContent='';if(off())L.push({k:'note',head:'Your flasher is off',text:'Turn the Range dial up one click to switch it on.'});const o={fish:0,lure:1,weed:2,bed:3,note:4,sky:5};
+ for(const a of NZ){x.strokeStyle='#000a';x.lineWidth=5;const c=()=>{x.beginPath();x.arc(cx+Math.sin(a)*R0*.88,cy-Math.cos(a)*R0*.88,8,0,7);x.stroke()};c();x.strokeStyle=MK.noise;x.lineWidth=2.2;c()}
+ const u=$('seel');u.textContent='';if(off())L.push({k:'note',head:'Your flasher is off',text:'Turn the Range dial up one click to switch it on.'});const o={noise:-1,fish:0,lure:1,weed:2,bed:3,note:4,sky:5};
  for(const p of L.sort((a,b)=>o[a.k]-o[b.k])){const l=document.createElement('li'),b=document.createElement('b'),t=document.createElement('p');b.textContent=p.head;t.textContent=p.text;l.style.borderColor=MK[p.k]||'#55646c';l.append(b,t);u.append(l)}dlg.scrollTop=0}
 $('seeb').onclick=see;$('seex').onclick=()=>$('see').close();
 function bucket(){const d=trip.done,b=trip.b,u=$('bktl'),n=score(b);u.textContent='';for(const c of b){const l=row(`${SP[c.id].n}, ${c.len} in`,points(c.id,c.len),'f'),p=pic(c);if(p)l.prepend(p);u.append(l)}for(let i=b.length;i<SLOTS;i++)u.append(row('Empty','','none'));if(b.length)u.append(row(`${kinds(b)} ${kinds(b)>1?'different species':'species'}`,'+'+BONUS*kinds(b),'sum'));
