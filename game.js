@@ -421,7 +421,8 @@ $('lure').innerHTML=[1,4,2,3,0].map(i=>`<option value="${i}">${LURES[i].n}</opti
 // a new hole, or new season or time at the same one
 const powerOff=()=>{set.range=0;set.gain=1;set.ir=0;set.cone=1;U.fn='';U.fnT=U.zoom=U.target=U.volt=0;U.spin=-10;buf=null};
 const drill=()=>{SND.drill();FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;powerOff();set.tip=0;newSpot(0,1);sheet(0);grip();ui();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
-LK.init(set,holes,{save:()=>save(),drill,cond(){SPOT=LK.current();set.night=set.time==2?1:0;ui();save()}});$('spot').onclick=()=>LK.open();
+LK.init(set,holes,{save:()=>save(),drill,// back to the same hole: no drilling and the flasher keeps its settings, but the lure has to go down again
+ back(){SPOT=LK.current();set.night=set.time==2?1:0;redrop();save();say(off()?'Back at your hole. Turn the flasher on, then hold Out to lower your lure.':'Back at your hole. Hold Out to send your lure down.',5)}});$('spot').onclick=()=>G.fight?say('You have a fish on. Land it before you open the map.',4):LK.open();
 $('lure').onchange=e=>{set.lure=+e.target.value;save()};
 // the reel: hold the spool side and the bail opens, so line falls until you let go, hold the handle and it winds in
 function press(d){if(hold===d)return;hold=d;holdT=0;acted=1;if(d>0||G.fight)G.noteT=0;if(G.drop)return;if(!G.fight){set.hook=clamp(set.hook+d*.25,1,G.b);ui()}}
@@ -495,7 +496,7 @@ function bucket(){const d=trip.done,b=trip.b,u=$('bktl'),n=score(b);u.textConten
  const was=d?trip.was:best;$('bktm').textContent=d?!n?'No fish kept this time.':n>was?was?`New high score! You beat ${was}.`:'That is your first high score. Try to beat it.':n==was?'You matched your high score.':`High score: ${was}. You were ${was-n} short.`:`${mmss(trip.t)} left. ${best?`High score to beat: ${best}.`:'No high score yet.'} Fish in the bucket stay in the bucket.`;
  $('bktm').classList.toggle('win',!!d&&n>was);$('bkta').textContent=d?'New trip':'Keep fishing';$('bktz').textContent=d?'Free fishing':'End trip now';$('bktz').dataset.sure='';if(!$('bkt').open)pop('bkt')}
 function finish(){if(trip.done)return;const n=score(trip.b);trip.done=1;trip.was=best;best=Math.max(best,n);hold=0;save();chip();title();bucket()}
-const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0};dry=0},fresh=()=>{FL.clearIce?.();powerOff();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
+const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0};dry=0},fresh=()=>{FL.clearIce?.();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
 $('bktb').onclick=()=>{if(!set.free)return bucket();if(G.fight)return;set.free=0;if(!trip)newTrip();fresh()};$('bkt').addEventListener('cancel',e=>{if(trip.done)e.preventDefault()});
 $('bkt').addEventListener('close',()=>{if(!set.free&&trip?.done)bucket()}); // a trip that is over needs a choice
 $('bkta').onclick=()=>{if(trip.done&&early())return;$('bkt').close();if(trip.done){newTrip();fresh()}};

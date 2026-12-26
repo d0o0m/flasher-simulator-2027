@@ -103,7 +103,9 @@ function draw(){const c=cv(),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h
  if(pt){const[a,b]=S(pt.x,pt.y);x.strokeStyle='#fff';x.lineWidth=6;const cr=()=>{x.beginPath();x.arc(a,b,13,0,7);for(const[e,f]of[[1,0],[-1,0],[0,1],[0,-1]]){x.moveTo(a+e*7,b+f*7);x.lineTo(a+e*21,b+f*21)}x.stroke()};cr();x.strokeStyle='#e4400f';x.lineWidth=2.8;cr()}
  // scale bar, in feet
  const ft=[200,500,1000,2000].find(f=>f/CELL*s>60)||2000,bw=ft/CELL*s;x.fillStyle='#fffd';x.fillRect(10,h-34,bw+14,26);x.fillStyle='#12242e';x.fillRect(17,h-15,bw,3);x.font='600 13px Barlow,sans-serif';x.fillText(ft.toLocaleString()+' ft',17+bw/2,h-25)}
-function text(){const q=pt&&info(L,pt.x,pt.y),ok=q&&q.d>=3;$('drill').disabled=!ok;$('mdepth').textContent=q&&q.d>.3?q.d.toFixed(0)+' ft':'--';$('mplace').textContent=!q?'Tap the lake to check a spot.':q.d<=.3?'That is shore. Tap on the lake.':place(q);
+// is the picked spot the hole already being fished?
+const atHole=()=>!must&&!!pt&&bs==set.seed&&Math.hypot(set.hx-pt.x,set.hy-pt.y)<2.5;
+function text(){const q=pt&&info(L,pt.x,pt.y),ok=q&&q.d>=3;const home=atHole();$('drill').disabled=!ok;$('drill').textContent=home?'Return to hole':'Drill here';$('mclose').style.visibility=home?'hidden':'';$('mapd').querySelector('h2').hidden=!!q;$('mdepth').parentNode.hidden=!q;$('mdepth').textContent=q&&q.d>.3?q.d.toFixed(0)+' ft':'--';$('mplace').textContent=!q?'Tap the lake to check a spot.':q.d<=.3?'That is shore. Tap on the lake.':place(q);
  const u=$('mfit');u.textContent='';if(ok)for(const[sp,v]of L.has.map(s=>[s,score(L,s,q,set.season,set.time)]).sort((a,b)=>(b[0]==target)-(a[0]==target)||b[1]-a[1]).slice(0,3)){const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('i'),e=document.createElement('b');a.textContent=NAMES[sp];e.textContent=v>.7?'Strong':v>.4?'Fair':v>.12?'Slim':'Poor';b.style.setProperty('--w',Math.min(100,v*90)+'%');l.append(a,b,e);u.append(l)}
  $('mdeep').hidden=!(ok&&q.d>30);$('mrule').classList.toggle('on',!!target);$('mrule').textContent=target?slow+why().t:'Tap a fish to shade its best water and see why it is there.';
  {const c=cur();$('mlaken').textContent=c.n;$('mlaked').textContent=c.d}}
@@ -117,7 +119,7 @@ function lures(){const c=$('mlc');c.hidden=!target;c.innerHTML=target?'Best lure
 // a new random lake. With a fish picked, keep rolling until the lake holds it
 function next(){let n=0;do bs=roll();while(target&&!holds(cur()).includes(target)&&++n<200);cache={};pt=null;build();ui()}
 // start: asked right after the title. Someone with a hole already drilled can go back to it; a new player has to pick
-let must=0;function open(start){done=0;bs=set.seed;const had=holes.some(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);must=start&&!had;$('mclose').hidden=must;$('mclose').textContent=start?'Fish last hole':'Close';
+let must=0;function open(start){done=0;bs=set.seed;const had=holes.some(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);must=start&&!had;$('mclose').hidden=must;
  $('mapd').showModal();pt=must?null:{x:set.hx,y:set.hy};build();ui()}
 const hash=()=>bs+10;
 function init(s,h,cb){set=s;holes=h;cbs=cb;
@@ -133,9 +135,9 @@ function init(s,h,cb){set=s;holes=h;cbs=cb;
  c.onpointerup=e=>{if(P.size==1&&mv<=7){const[x,y]=toMap(...loc(e));pt={x:clamp(x,0,W-2),y:clamp(y,0,H-2)};text();draw()}P.delete(e.pointerId)};c.onpointercancel=e=>P.delete(e.pointerId);
  c.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.2:1/1.2,...loc(e))},{passive:false});
  c.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(d){e.preventDefault();pt??={x:view.x,y:view.y};pt.x=clamp(pt.x+d[0]*2,1,W-2);pt.y=clamp(pt.y+d[1]*2,1,H-2);text();draw()}};
- $('drill').onclick=()=>{if(!pt)return;const k=key();let q=holes.find(q=>q.k==k&&Math.hypot(q.x-pt.x,q.y-pt.y)<2.5);if(q){pt={x:q.x,y:q.y}}else{q={k,x:+pt.x.toFixed(2),y:+pt.y.toFixed(2),c:0};holes.push(q);if(holes.length>60)holes.shift()}
+ $('drill').onclick=()=>{if(!pt)return;if(atHole())return $('mapd').close();const k=key();let q=holes.find(q=>q.k==k&&Math.hypot(q.x-pt.x,q.y-pt.y)<2.5);if(q){pt={x:q.x,y:q.y}}else{q={k,x:+pt.x.toFixed(2),y:+pt.y.toFixed(2),c:0};holes.push(q);if(holes.length>60)holes.shift()}
   done=1;set.seed=bs;set.hx=q.x;set.hy=q.y;set.hk=hash();$('mapd').close();cbs.drill()};
- $('mclose').onclick=()=>$('mapd').close();$('mapd').addEventListener('cancel',e=>{if(must)e.preventDefault()});$('mapd').addEventListener('close',()=>{if(!done&&must)$('mapd').showModal();else if(!done)cbs.cond()});const rz=new ResizeObserver(()=>draw());rz.observe(c);document.fonts?.ready.then(()=>draw())}
+ $('mclose').onclick=()=>$('mapd').close();$('mapd').addEventListener('cancel',e=>{if(must)e.preventDefault()});$('mapd').addEventListener('close',()=>{if(!done&&must)$('mapd').showModal();else if(!done)cbs.back()});const rz=new ResizeObserver(()=>draw());rz.observe(c);document.fonts?.ready.then(()=>draw())}
 // the hole being fished, or a sensible first one
 function current(){bs=set.seed||bs;const l=L=lake();if(!(set.hx>=0&&set.hk==hash())){let b=-1;for(let j=8;j<H-8;j+=3)for(let i=8;i<W-8;i+=3){const v=score(l,l.has[0],info(l,i,j),set.season,set.time);if(v>b){b=v;set.hx=i;set.hy=j}}set.hk=hash()}return spot(l,set.hx,set.hy,set.season,set.time)}
 return{init,open,current,make,roll,gen:s=>{bs=s;return lake()},info,score,spot,WHY,W,H,NAMES,// for the guided lesson: start it on a chosen lake with nothing picked, then report what has been tapped
