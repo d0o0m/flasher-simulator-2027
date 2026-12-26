@@ -12,6 +12,15 @@ window.SND=(()=>{
   for(let i=0;i<n;i++){const t=i/r;let v=0;for(const[m,a,k]of P)if(f*m<r*.45)v+=a*Math.sin(6.2832*f*m*t)*Math.exp(-k*t);d[i]=(v+(Math.random()*2-1)*.35*Math.exp(-t*420))*Math.min(1,t*3000)*Math.min(1,(n-i)/500)*.6}return b};
  // a switch: a sharp tick over a short knock from the case. f sets how big the part sounds
  const tock=(f,len)=>{const r=ac.sampleRate,n=r*.09|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0);let h=0;for(let i=0;i<n;i++){const t=i/r,w=Math.random()*2-1;h=.55*h+.45*w;d[i]=(h*1.1*Math.exp(-t*900)+Math.sin(6.2832*f*t)*.55*Math.exp(-t*len)+Math.sin(6.2832*f*2.7*t)*.25*Math.exp(-t*len*1.6))*Math.min(1,t*6000)}return b};
+ // a gas ice auger: the motor pulls up under load, the blades chew ice, it revs free as they break through, then water sloshes up the hole
+ const auger=()=>{const r=ac.sampleRate,L=3.3,n=L*r|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0),s=(a,c,x)=>{x=Math.max(0,Math.min(1,(x-a)/(c-a)));return x*x*(3-2*x)};let ph=0,m1=0,m2=0,c1=0,c2=0,w1=0,w2=0,chip=0,rot=0,dc=0,wob=0;
+  for(let i=0;i<n;i++){const t=i/r,w=Math.random()*2-1,rev=s(0,.35,t)*(1-.18*s(.35,.6,t))+.42*s(2,2.15,t)-1.1*s(2.35,2.95,t);wob+=(w-wob)*.0009;const f=Math.max(18,34+78*rev)*(1+wob*1.6);ph+=f/r;const p=ph%1,q=(ph*.5)%1;
+   // each firing is a sharp pop with a ragged tail, every second one a little weaker
+   const pop=Math.exp(-p*7)*(q<.5?1:.8)+.45*Math.sin(6.2832*ph*2)*Math.exp(-p*2.5)+w*.35*Math.exp(-p*9);m1+=(pop-m1)*.5;m2+=(m1-m2)*.5;dc+=(m2-dc)*.03;const ex=(m2-dc)+.55*Math.sin(6.2832*430*p/f)*Math.exp(-p*4.5)*(q<.5?1:.75);const mv=s(0,.12,t)*(1-s(2.55,3.05,t));
+   // two blades scrape round about five times a second, throwing chips
+   rot+=5.2/r;const bite=s(.4,.62,t)*(1-s(1.95,2.08,t));if(Math.random()<90/r)chip=1;chip*=.9965;c1+=(w-c1)*.55;c2+=(c1-c2)*.09;const sc=(c1-c2)*(.42+.38*Math.abs(Math.sin(3.1416*rot*2))+.7*chip);
+   const wet=s(2.02,2.2,t)*(1-s(2.5,3.25,t));w1+=(w-w1)*(.07+.05*Math.sin(t*31));w2+=(w1-w2)*.012;const sl=(w1-w2)*(1+.6*Math.sin(t*23+3*Math.sin(t*9)));
+   d[i]=Math.tanh(ex*1.15*mv+sc*1.0*bite+sl*3.2*wet)*.8*Math.min(1,(n-i)/900)}return b};
  const band=(type,f,q)=>{const b=ac.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b},vol=v=>{const g=ac.createGain();g.gain.value=v;return g};
  function build(){ac=new(self.AudioContext||self.webkitAudioContext)();try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch{} // mix with music, and respect the silent switch
   const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=6;out=vol(0);out.connect(lim).connect(ac.destination);
@@ -22,6 +31,7 @@ window.SND=(()=>{
   bells=[bell(2650),bell(3120)];clicks={range:tock(780,75),select:tock(1500,150),key:tock(520,60)}}
  function ding(v){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol(v*rnd(.75,1));s.buffer=bells[Math.random()*2|0];s.playbackRate.value=rnd(.97,1.04);s.connect(g).connect(out);s.start()}
  function click(k){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol({range:.5,select:.26,key:.45}[k]);s.buffer=clicks[k];s.playbackRate.value=rnd(.96,1.04);s.connect(g).connect(out);s.start()}
+ let cut=null;function drill(){if(!on||!ac||ac.state!='running')return;cut??=auger();const s=ac.createBufferSource(),g=vol(.5);s.buffer=cut;s.playbackRate.value=rnd(.97,1.04);s.connect(g).connect(out);s.start()}
  // ---- karimba ----
  // one plucked tine: a round, long note, a glassy overtone that dies early, a little buzz and the thumb leaving the metal
  const tines={},tine=m=>tines[m]??=(()=>{const r=ac.sampleRate,f=440*2**((m-69)/12),len=Math.min(3.2,2.9*(330/f)**.35+.5),n=len*r|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0),k=1.5*(f/330)**.55;
@@ -51,4 +61,4 @@ window.SND=(()=>{
   if(ring>0&&(next-=dt)<0){next=rnd(.5,1.5)/(3+13*ring);ding(.12+.5*ring)}else if(!(ring>0))next=0}
  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(on)ac.resume()});
  for(const e of['pointerdown','touchend','pointerup','click','keydown'])addEventListener(e,()=>{if(on&&ac&&ac.state!='running'&&!document.hidden)ac.resume()},true);
- return{set,wake,tick,music,get live(){return!!ac&&ac.state=='running'},ding,click,get ac(){return ac},get out(){return out}}})();
+ return{set,wake,tick,music,get live(){return!!ac&&ac.state=='running'},ding,click,drill,auger,get ac(){return ac},get out(){return out}}})();

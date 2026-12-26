@@ -17,11 +17,11 @@ const SP={
  burbot:{n:'Burbot',echo:11,len:[16,35],k:3600,call:.7,near:.3,off:[.15,.7],spd:.7,pow:.5}};
 let SPOT={n:'',b:28,mix:{},sum:1,w:0,nb:.3,se:0}; // the hole being fished, from lakes.js
 const LURES=[
- {n:'Jig and waxworm',echo:-3,fall:3,like:{perch:1.3,gill:1.3,crappie:1.2,walleye:.7,pike:.5,laker:.4,whitefish:1.3,burbot:.6}},
- {n:'Jigging spoon, minnow head',echo:2,fall:2.6,like:{perch:1.05,walleye:1.3,crappie:.8,gill:.5,pike:1.3,laker:1,whitefish:1,burbot:1.3}},
- {n:'Lipless crank',echo:5,fall:4.3,like:{perch:.6,walleye:1.1,crappie:.5,gill:.2,pike:1.2,laker:.95,whitefish:.5,burbot:.8}},
- {n:'White tube jig',echo:3,fall:4.5,like:{perch:.5,walleye:.8,crappie:.6,gill:.2,pike:1.1,laker:1.4,whitefish:.75,burbot:1.1}},
- {n:'Jig and minnow',echo:1,fall:3.2,like:{perch:1,walleye:1.2,crappie:1.1,gill:.4,pike:.95,laker:.95,whitefish:.9,burbot:1.2}}];
+ {n:'Jig and waxworm',s:'Jig, waxworm',echo:-3,fall:3,like:{perch:1.3,gill:1.3,crappie:1.2,walleye:.7,pike:.5,laker:.4,whitefish:1.3,burbot:.6}},
+ {n:'Spoon, minnow head',s:'Spoon',echo:2,fall:2.6,like:{perch:1.05,walleye:1.4,crappie:.8,gill:.5,pike:1.4,laker:1.2,whitefish:1,burbot:1.3}},
+ {n:'Lipless crank',s:'Crank',echo:5,fall:4.3,like:{perch:.6,walleye:.95,crappie:.5,gill:.2,pike:1.15,laker:.7,whitefish:.5,burbot:.8}},
+ {n:'White tube jig',s:'Tube jig',echo:3,fall:4.5,like:{perch:.5,walleye:.8,crappie:.6,gill:.2,pike:1,laker:1.6,whitefish:.75,burbot:1.1}},
+ {n:'Jig and minnow',s:'Jig, minnow',echo:1,fall:3.2,like:{perch:1,walleye:1.2,crappie:1.1,gill:.4,pike:.85,laker:.95,whitefish:.9,burbot:1.2}}];
 const holes=[];let set={gain:9,range:0,ir:0,pal:0,cone:1,lite:0,met:0,night:0,snd:1,hint:1,buzz:1,v:4,tip:0,lake:0,seed:0,season:1,time:0,hx:-1,hy:-1,hk:-1,lure:1,hook:26,free:0,tilt:1},log=[],trip=null,best=0;
 // what the unit is doing right now: active key, zoom window top, target cursor, battery readout
 const U={fn:'',fnT:0,zoom:0,zt:0,target:0,tz:0,volt:0,spin:0};FL.U=U;
@@ -235,7 +235,7 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return document.querySelecto
  for(const f of G.fish){const s=SP[f.id];f.age+=dt;const like=lu.like[f.id]*(1+lk*.35),dz=f.z-G.z,dist=Math.hypot(f.x,dz);let tz=G.b-f.home,sp=s.spd*.35;
   if(f.st=='charge'){charge(f,dt);if(G.fight)return;continue}
   // a lure being worked hard, or pulled away, is what sets one off
-  f.cool-=dt;if(f.hot&&f.st!='leave'&&f.cool<0&&(G.A>.55||G.up>.6)&&dist<HOT[f.id][2]&&dist>3&&dz>-6&&Math.abs(f.x)<G.b*.12+2.5&&!G.fish.some(o=>o.bite||o.nib>0||o.st=='charge')&&R()<dt*.5*like){f.st='charge';f.v=1;f.top=clamp(dist*.9,3.5,HOT[f.id][1]);f.chT=0;f.bite=f.nib=0}
+  f.cool-=dt;if(f.hot&&f.st!='leave'&&f.cool<0&&(G.A>.55||G.up>.6)&&dist<HOT[f.id][2]&&dist>3&&dz>-6&&Math.abs(f.x)<G.b*.12+2.5&&!G.fish.some(o=>o.bite||o.nib>0||o.st=='charge')&&R()<dt*.5*like){if(R()>(lu.like[f.id]/topLike(f.id))**2){f.hot=0;continue}f.st='charge';f.v=1;f.top=clamp(dist*.9,3.5,HOT[f.id][1]);f.chT=0;f.bite=f.nib=0}
   if(f.st=='cruise'){f.x+=f.vx*dt;
    const see=(4+Math.min(4,G.A*3)+(G.mud?3:0)+(f.id=='laker'?14:0)+(f.id=='crappie'?3:0));
    if(dist<see&&Math.abs(f.x)<G.b*.1+2&&R()<dt*.7*like*f.mood){f.st='look';f.age=0}
@@ -263,6 +263,8 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return document.querySelecto
   const oz=f.z;f.z=clamp(f.z+clamp(tz-f.z,-sp*dt,sp*1.2*dt),1.5,G.b-.12);f.vz=(f.z-oz)/dt}
  if(flK.startsWith('bite')&&!G.fish.some(f=>f.bite))flash('','',0);
  G.fish=G.fish.filter(f=>!f.gone);G.bend+=(load-G.bend)*Math.min(1,dt*14)}
+// a fish that is wound up still turns away from the wrong lure
+const topLike=id=>Math.max(...LURES.map(l=>l.like[id]));
 function charge(f,dt){const oz=f.z,dz=G.z-f.z,D=Math.hypot(f.x,dz)||.01;f.v=Math.min(f.top,f.v+f.top*1.1*dt);f.chT+=dt;const k=Math.min(1,f.v*dt/D);
  f.x-=f.x*k;f.z=clamp(f.z+dz*k,1,G.b-.12);f.vz=(f.z-oz)/dt;
  if(Math.hypot(f.x,f.z-G.z)<.4){
@@ -411,7 +413,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'&&open&&!document.querySelector
 $('lure').innerHTML=[1,4,2,3,0].map(i=>`<option value="${i}">${LURES[i].n}</option>`).join('');
 // a new hole, or new season or time at the same one
 const powerOff=()=>{set.range=0;set.gain=1;set.ir=0;set.cone=1;U.fn='';U.fnT=U.zoom=U.target=U.volt=0;U.spin=-10;buf=null};
-const drill=()=>{FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;powerOff();set.tip=0;newSpot(0,1);sheet(0);grip();ui();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
+const drill=()=>{SND.drill();FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;powerOff();set.tip=0;newSpot(0,1);sheet(0);grip();ui();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
 LK.init(set,holes,{save:()=>save(),drill,cond(){SPOT=LK.current();set.night=set.time==2?1:0;ui();save()}});$('spot').onclick=()=>LK.open();
 $('lure').onchange=e=>{set.lure=+e.target.value;save()};
 // the reel: hold the spool side and the bail opens, so line falls until you let go, hold the handle and it winds in

@@ -6,13 +6,17 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),ss=(a,b,x)=>{x=clamp((x-a)/(b-a),
 const SEASONS=['First ice','Midwinter','Late ice'],TIMES=['Day','Dawn, dusk','Night'];
 const NAMES={walleye:'Walleye',perch:'Yellow perch',pike:'Northern pike',laker:'Lake trout',whitefish:'Lake whitefish',burbot:'Burbot'};
 const HAS={prairie:['walleye','perch','pike'],shield:['laker','whitefish','walleye','pike','burbot'],valley:['walleye','perch','pike','whitefish','burbot']};
-const RULE={
- walleye:['12 to 25 ft. In low light, 10 to 16 ft on weed edges and flats next to deeper water.','Humps, points and main breaks. 25 to 35 ft by day in deep lakes, about 20 ft at dawn and dusk.','Bay flats that connect to a deep break, 5 to 15 ft, then out to 25 ft.'],
- perch:['Under 10 ft in the last green weeds. Jig hard and keep moving.','20 to 35 ft on drop-offs and mud flats, close to bottom. Best in the middle of the day.','Back shallower, 12 to 20 ft, over mud where insects hatch.'],
- pike:['5 to 12 ft on weedy flats, weed edges and the first break.','6 to 12 ft on shallow flats, weeds and small humps, or 20 to 25 ft on the sharpest breaks.','3 to 12 ft in shallow, soft-bottomed bays.'],
- laker:['20 to 60 ft of water, but the fish cruise 15 to 25 ft under the ice.','Start over 50 ft of water by reefs and points. Look high in the water column.','Reefs, saddles and basin edges. They cruise well off bottom.'],
- whitefish:['40 to 60 ft flats, within 2 to 3 ft of bottom.','40 to 60 ft flats, within 2 to 3 ft of bottom.','40 to 60 ft flats, within 2 to 3 ft of bottom.'],
- burbot:['The deepest holes in the lake, after dark.','The deepest holes in the lake, after dark.','The deepest holes in the lake, after dark.']};
+// where a fish's best water is and why it uses it, for the season and time picked. d: depth range, kept in step with score() below
+const WHY={
+ walleye:(se,ti,deep)=>se==0?ti==1?{d:[8,20],t:'Weed edges and breaks in about 10 to 16 ft. Walleye move up to feed as the light drops.'}:{d:[10,28],t:'Breaks and humps in 12 to 25 ft. Food is on the flat above, with deep water right beside it.'}
+  :se==1?ti==1?{d:[13,28],t:'Humps and breaks in about 16 to 24 ft. Walleye slide up to hunt when the light is low.'}:deep?{d:[20,40],t:'Humps and breaks in 25 to 35 ft. Baitfish gather along these edges and walleye hold beside them.'}:{d:[11,31],t:'Humps and breaks in 13 to 27 ft. Baitfish gather along these edges and walleye hold beside them.'}
+  :ti==1?{d:[4,23],t:'Flats and breaks in 5 to 15 ft or a bit deeper. Walleye move in shallow to feed before they spawn.'}:{d:[6,26],t:'Flats and breaks in 8 to 22 ft. Walleye drift back toward the shallows before they spawn.'},
+ perch:se=>[{d:[2,13],t:'Green weeds in 4 to 10 ft. They still give off oxygen, hold bugs and offer places to hide.'},{d:[16,39],t:'Mud flats and drop-offs in 20 to 35 ft. Perch dig insect larvae out of the soft bottom.'},{d:[10,25],t:'Mud flats in 12 to 20 ft. Insects start to stir there, and the perch follow.'}][se],
+ pike:se=>[{d:[3,17],t:'Weedy flats and the first break in 5 to 12 ft. Pike hide on the edge and ambush perch.'},{d:[4,28],t:'Shallow flats and humps in 6 to 12 ft, or sharp breaks in 20 to 25 ft. Pike wait there to ambush perch.'},{d:[2,16],t:'Soft, shallow bays in 3 to 12 ft. Pike gather near the places they will spawn.'}][se],
+ laker:se=>({d:[[22,95],[40,170],[33,165]][se],t:`Reefs and steep edges in ${['28 to 65 ft','50 ft or more','40 to 110 ft'][se]}. They steer baitfish past cruising trout, often well up off bottom.`}),
+ whitefish:()=>({d:[35,70],t:'Soft, flat bottom in 40 to 60 ft. Whitefish root for snails and bugs within 3 ft of it.'}),
+ burbot:()=>({d:[22,200],t:'The deepest holes in the lake. Burbot like cold, dark water and come out to hunt after dark.'})};
+const why=()=>WHY[target](set.season,set.time,L.max>42);
 const noise=seed=>{const h=(x,y)=>{let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(seed,974711);n=Math.imul(n^n>>>13,1274126177);return((n^n>>>16)>>>0)/4294967296};
  const v=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let a=x-i,b=y-j;a=a*a*(3-2*a);b=b*b*(3-2*b);return(h(i,j)*(1-a)+h(i+1,j)*a)*(1-b)+(h(i,j+1)*(1-a)+h(i+1,j+1)*a)*b};
  return{v,f:(x,y,o=5)=>{let s=0,a=.5,t=0;for(let k=0;k<o;k++){s+=a*v(x,y);t+=a;x=x*2.03+17.1;y=y*2.03+9.7;a*=.5}return s/t}}};
@@ -101,12 +105,15 @@ function draw(){const c=cv(),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h
  const ft=[200,500,1000,2000].find(f=>f/CELL*s>60)||2000,bw=ft/CELL*s;x.fillStyle='#fffd';x.fillRect(10,h-34,bw+14,26);x.fillStyle='#12242e';x.fillRect(17,h-15,bw,3);x.font='600 13px Barlow,sans-serif';x.fillText(ft.toLocaleString()+' ft',17+bw/2,h-25)}
 function text(){const q=pt&&info(L,pt.x,pt.y),ok=q&&q.d>=3;$('drill').disabled=!ok;$('mdepth').textContent=q&&q.d>.3?q.d.toFixed(0)+' ft':'--';$('mplace').textContent=!q?'Tap the lake to check a spot.':q.d<=.3?'That is shore. Tap on the lake.':place(q);
  const u=$('mfit');u.textContent='';if(ok)for(const[sp,v]of L.has.map(s=>[s,score(L,s,q,set.season,set.time)]).sort((a,b)=>(b[0]==target)-(a[0]==target)||b[1]-a[1]).slice(0,3)){const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('i'),e=document.createElement('b');a.textContent=NAMES[sp];e.textContent=v>.7?'Strong':v>.4?'Fair':v>.12?'Slim':'Poor';b.style.setProperty('--w',Math.min(100,v*90)+'%');l.append(a,b,e);u.append(l)}
- $('mdeep').hidden=!(ok&&q.d>30);$('mrule').textContent=target?NAMES[target]+': '+slow+RULE[target][set.season]:'Tap a fish to shade its best water, or try a random lake.';
+ $('mdeep').hidden=!(ok&&q.d>30);$('mrule').classList.toggle('on',!!target);$('mrule').textContent=target?slow+why().t:'Tap a fish to shade its best water and see why it is there.';
  {const c=cur();$('mlaken').textContent=c.n;$('mlaked').textContent=c.d}}
 function ui(){if(!L.has.includes(target))target='';$('mfish').innerHTML='<option value="">Any fish</option>'+Object.keys(NAMES).sort((a,b)=>L.has.includes(b)-L.has.includes(a)).map(s=>`<option value="${s}">${NAMES[s]}${L.has.includes(s)?'':' (other lake)'}</option>`).join('');$('mfish').value=target;
  // the fish living in this lake, pictured from the game's own 3D models. Tap one to shade its water, tap again to clear
  const F=$('mrow'),ids=Object.keys(NAMES);F.textContent='';for(const s of L.has){const b=document.createElement('button'),p=document.createElement('i');b.dataset.f=s;b.setAttribute('aria-pressed',s==target);p.style.backgroundPosition=`0 ${ids.indexOf(s)*20}%`;b.append(p,NAMES[s].replace(/^(Yellow|Northern|Lake) (?!trout)/,'').replace(/^./,c=>c.toUpperCase()));b.onclick=()=>{target=target==s?'':s;ui();F.querySelector(`[data-f=${s}]`).focus({preventScroll:true})};F.append(b)}
- $('mseason').value=set.season;$('mtime').value=set.time;shade();text();draw()}
+ lures();$('mseason').value=set.season;$('mtime').value=set.time;shade();text();draw()}
+// the three best lures for the fish picked, read from the same numbers the fish use. The one tied on is orange
+const best=sp=>FL.LURES.map((l,i)=>[l.like[sp],i]).sort((a,b)=>b[0]-a[0]).slice(0,3).map(e=>e[1]);
+function lures(){const c=$('mlc');c.hidden=!target;c.innerHTML=target?'Best lures: '+best(target).map((i,n)=>`<b${i==set.lure?' class="my"':''}>${n+1}. ${FL.LURES[i].s}</b>`).join(' '):''}
 // a new random lake. With a fish picked, keep rolling until the lake holds it
 function next(){let n=0;do bs=roll();while(target&&!holds(cur()).includes(target)&&++n<200);cache={};pt=null;build();ui()}
 // start: asked right after the title. Someone with a hole already drilled can go back to it; a new player has to pick
@@ -114,7 +121,7 @@ let must=0;function open(start){done=0;bs=set.seed;const had=holes.some(q=>q.k==
  $('mapd').showModal();pt=must?null:{x:set.hx,y:set.hy};build();ui()}
 const hash=()=>bs+10;
 function init(s,h,cb){set=s;holes=h;cbs=cb;
- $('mlake').onclick=next;
+ $('mlake').onclick=next;$('lure').addEventListener('change',()=>{set.lure=+$('lure').value;lures()});
  $('mseason').innerHTML=SEASONS.map((n,i)=>`<option value="${i}">${n}</option>`).join('');$('mtime').innerHTML=TIMES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
  $('mseason').onchange=e=>{set.season=+e.target.value;ui()};$('mtime').onchange=e=>{set.time=+e.target.value;ui()};$('mfish').onchange=e=>{target=e.target.value;if(target&&!L.has.includes(target))next();else ui()};
  const zoom=(f,X,Y)=>{const c=cv();X??=c.clientWidth/2;Y??=c.clientHeight/2;const a=toMap(X,Y);view.k=clamp(view.k*f,1,6);const b=toMap(X,Y);view.x+=a[0]-b[0];view.y+=a[1]-b[1];draw()};
@@ -131,4 +138,4 @@ function init(s,h,cb){set=s;holes=h;cbs=cb;
  $('mclose').onclick=()=>$('mapd').close();$('mapd').addEventListener('cancel',e=>{if(must)e.preventDefault()});$('mapd').addEventListener('close',()=>{if(!done&&must)$('mapd').showModal();else if(!done)cbs.cond()});const rz=new ResizeObserver(()=>draw());rz.observe(c);document.fonts?.ready.then(()=>draw())}
 // the hole being fished, or a sensible first one
 function current(){bs=set.seed||bs;const l=L=lake();if(!(set.hx>=0&&set.hk==hash())){let b=-1;for(let j=8;j<H-8;j+=3)for(let i=8;i<W-8;i+=3){const v=score(l,l.has[0],info(l,i,j),set.season,set.time);if(v>b){b=v;set.hx=i;set.hy=j}}set.hk=hash()}return spot(l,set.hx,set.hy,set.season,set.time)}
-return{init,open,current,make,roll,gen:s=>{bs=s;return lake()},info,score,spot,W,H,NAMES,caught:()=>{const q=holes.find(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);if(q)q.c++}}})();
+return{init,open,current,make,roll,gen:s=>{bs=s;return lake()},info,score,spot,WHY,W,H,NAMES,caught:()=>{const q=holes.find(q=>q.k==key()&&q.x==set.hx&&q.y==set.hy);if(q)q.c++}}})();
