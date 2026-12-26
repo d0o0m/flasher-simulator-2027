@@ -435,7 +435,12 @@ let kept=0;$('letgo').onclick=()=>$('card').close();$('keep').onclick=()=>{kept=
 $('card').addEventListener('close',()=>{const c=log[0];if(kept)FL.keepFish?.();const add=kept&&c&&scoring()&&room(c.id);if(add)trip.b.push({id:c.id,len:c.len,lb:c.lb});if(c){c.kept=kept;save();drawLog()}say(add?`In the bucket: ${trip.b.length} of ${SLOTS}, ${score(trip.b)} points. Your lure is on its way back down.`:kept?'Kept. Your lure is on its way back down.':'Released. Your lure is on its way back down.',4);kept=0;chip();if(scoring()&&(trip.b.length>=SLOTS||trip.t<=0))finish()});
 // the bucket: a look inside during the trip, the score at the end of it
 const row=(a,b,cl)=>{const l=document.createElement('li'),x=document.createElement('span'),y=document.createElement('b');x.textContent=a;y.textContent=b;if(cl)l.className=cl;l.append(x,y);return l};
-function chip(){const on=scoring();$('bktb').hidden=!on&&!set.free;if(set.free){$('bktt').textContent='Free fishing';$('bktn').textContent=trip?'Resume trip':'Start a trip';$('bktb').classList.remove('low')}else if(on){$('bktn').textContent=`Bucket ${trip.b.length} of ${SLOTS}`;$('bktt').textContent=mmss(trip.t)+' left';$('bktb').classList.toggle('low',trip.t<=60)}}
+// how each kept fish stands in the bucket, tail up: turn, shift across, shift down
+const LIE=[[82,-8,0],[104,26,8],[72,-36,10],[96,9,22],[88,-22,26]],FROW=['walleye','perch','pike','laker','whitefish','burbot'];let inb='';
+function chip(){const on=scoring(),b=$('bktb');b.hidden=!on&&!set.free;b.classList.toggle('free',!!set.free);const n=on?trip.b.length:0;
+ if(set.free){$('bktt').textContent='';$('bktn').textContent=trip?'Resume trip':'Start a trip';b.classList.remove('low');b.setAttribute('aria-label',$('bktn').textContent)}
+ else if(on){$('bktn').textContent=`${n} of ${SLOTS}`;$('bktt').textContent=mmss(trip.t);b.classList.toggle('low',trip.t<=60);b.setAttribute('aria-label',`Your bucket: ${n} of ${SLOTS} fish. Open it`)}
+ const k=on?trip.b.map(c=>c.id).join():'';if(k!=inb){inb=k;$('bktf').innerHTML=on?trip.b.map((c,i)=>{const[a,x,y]=LIE[i%LIE.length];return`<i style="background-position:0 ${FROW.indexOf(c.id)*20}%;transform:translate(${x}%,${y}%) rotate(${a}deg);z-index:${i}"></i>`}).join(''):''}}
 // a small picture of each kept fish, taken once with the catch camera
 const pics={},pic=c=>{if(!FL.portrait)return null;return pics[c.id+c.len]??=(()=>{const a=document.createElement('canvas'),b=document.createElement('canvas');FL.portrait(c.id,c.len,a);b.width=216;b.height=120;b.getContext('2d').drawImage(a,a.width*.1,a.height*.1,a.width*.8,a.height*.8,0,0,216,120);return b})()};
 /* ---------- what am I seeing? the dial held still, with every mark named and explained ---------- */
@@ -491,7 +496,7 @@ function ui(){const sm=(i,t,on)=>{$('key-'+i).querySelector('small').textContent
  $('k-range').setAttribute('aria-valuetext',$('v-range').textContent);$('k-select').setAttribute('aria-valuetext',$('v-select').textContent);for(const q of['range','select'])$('k-'+q).setAttribute('aria-valuenow',q=='range'?set.range:0);
  sm('zoom',U.zoom?'On':'Off',U.zoom);sm('gain',set.gain,U.fn=='gain');sm('noise',set.ir||'Off',U.fn=='noise');sm('beam',BEAMS[set.cone][0]);sm('target',U.target?'Target on':'Target off',U.target);sm('color','Palette '+PALS[set.pal][0]);
  for(const q of['night','snd','buzz']){$(q).setAttribute('aria-pressed',!!set[q]);$(q).querySelector('small').textContent=$(q).disabled?'None here':set[q]?'On':'Off'}$('hint').querySelector('small').textContent=set.hint?'On':'Off';
- $('hint').setAttribute('aria-pressed',!!set.hint);$('spot').textContent=SPOT.n;$('lure').value=set.lure;
+ rig.classList.toggle('nite',!!set.night);$('hint').setAttribute('aria-pressed',!!set.hint);$('spot').textContent=SPOT.n;$('lure').value=set.lure;
  hookUi();spoolUi();}
 function drawLog(){const u=$('log');u.textContent='';if(!log.length){const l=document.createElement('li');l.textContent='No fish yet. Landed fish are listed here.';u.append(l)}
  for(const c of log.slice(0,10)){const l=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=SP[c.id]?.n||'Fish';s.textContent=`${c.len} in, ${c.lb} lb${c.at?', '+c.at:''}${c.kept==null?'':c.kept?', kept':', released'}`;l.append(b,s);u.append(l)}}
