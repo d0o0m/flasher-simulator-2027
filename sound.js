@@ -1,15 +1,17 @@
-// All sound is made here, with no audio files: a breeze over the ice, the swish of the rod tip, the rattle bell clipped to it,
+// All sound is made here, with no audio files: a breeze over the ice, the swish of the rod tip, the tick of a nibble, line pulled off the reel,
 // and a slow karimba tune for the title screen and the lake map.
 window.SND=(()=>{
- let ac,out,air,gust,whis,swish,sband,bells=[],clicks={},on=0,tip=null,sp=0,next=0,gt=0;
+ let ac,out,air,gust,whis,swish,sband,taps,drag,clicks={},on=0,tip=null,sp=0,next=0,gt=0;
  const rnd=(a,b)=>a+Math.random()*(b-a);
  // soft noise that loops without a click: the tail is faded into the head
  const noise=sec=>{const r=ac.sampleRate,n=sec*r|0,x=r*.5|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0),t=new Float32Array(n+x);let a=0,c=0,e=0;
   for(let i=0;i<n+x;i++){const w=Math.random()*2-1;a=.99*a+w*.055;c=.96*c+w*.11;e=.6*e+w*.2;t[i]=(a+c+e)*.6}
   for(let i=0;i<n;i++){const k=i<x?i/x:1;d[i]=t[i]*Math.sqrt(k)+(i<x?t[n+i]*Math.sqrt(1-k):0)}return b};
- // a small brass bell: a few partials that do not line up, a hard tick at the front, then a quick fade
- const bell=f=>{const r=ac.sampleRate,n=r*.7|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0),P=[[1,.5,7],[1.48,.36,9],[2.07,.4,11],[2.74,.2,17],[3.61,.1,26]];
-  for(let i=0;i<n;i++){const t=i/r;let v=0;for(const[m,a,k]of P)if(f*m<r*.45)v+=a*Math.sin(6.2832*f*m*t)*Math.exp(-k*t);d[i]=(v+(Math.random()*2-1)*.35*Math.exp(-t*420))*Math.min(1,t*3000)*Math.min(1,(n-i)/500)*.6}return b};
+ // a fish on the line, felt through the rod: a dry, faint tick for a nibble, and a duller knock under it when it really has the lure
+ const tap=(low,len)=>{const r=ac.sampleRate,n=r*len|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0);let h=0,g=0;for(let i=0;i<n;i++){const t=i/r,w=Math.random()*2-1;h+=(w-h)*.5;g+=(h-g)*.12;d[i]=((h-g)*1.1*Math.exp(-t*650)+low*Math.sin(6.2832*(400+160*Math.exp(-t*60))*t)*Math.exp(-t*70))*Math.min(1,t*5000)*Math.min(1,(n-i)/200)}return b};
+ // line stripping off the reel against the drag: a fast, dry ratchet of small clicks over the hiss of the line. Loops cleanly
+ const zip=()=>{const r=ac.sampleRate,K=96,n=r*1.2|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0);let h=0,g=0;for(let k=0;k<K;k++){const at=(k+(Math.random()-.5)*.16)*n/K,a=(k%2?.8:1)*(.8+Math.random()*.3),f=2300+Math.random()*350;for(let i=0;i<r*.011;i++){const t=i/r,e=a*Math.exp(-t*480);d[(Math.max(0,at)+i|0)%n]+=e*(.42*Math.sin(6.2832*f*t)+.2*Math.sin(6.2832*f*1.83*t)+.5*(Math.random()*2-1))}}
+  for(let i=0;i<n;i++){const w=Math.random()*2-1;h+=(w-h)*.6;g+=(h-g)*.2;d[i]=(d[i]+(h-g)*.16)*.6}return b};
  // a switch: a sharp tick over a short knock from the case. f sets how big the part sounds
  const tock=(f,len)=>{const r=ac.sampleRate,n=r*.09|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0);let h=0;for(let i=0;i<n;i++){const t=i/r,w=Math.random()*2-1;h=.55*h+.45*w;d[i]=(h*1.1*Math.exp(-t*900)+Math.sin(6.2832*f*t)*.55*Math.exp(-t*len)+Math.sin(6.2832*f*2.7*t)*.25*Math.exp(-t*len*1.6))*Math.min(1,t*6000)}return b};
  // a gas ice auger: the motor pulls up under load, the blades chew ice, it revs free as they break through, then water sloshes up the hole
@@ -28,8 +30,9 @@ window.SND=(()=>{
   const w=loop(9);gust=vol(.12);w.connect(band('highpass',140,.4)).connect(band('lowpass',620,.3)).connect(gust).connect(air);
   whis=band('bandpass',760,5);const wg=vol(.0);whis.g=wg;w.connect(whis).connect(wg).connect(air);
   const s=loop(3);sband=band('bandpass',1200,1.1);swish=vol(0);s.connect(band('highpass',500,.5)).connect(sband).connect(swish).connect(out);
-  bells=[bell(2650),bell(3120)];clicks={range:tock(780,75),select:tock(1500,150),key:tock(520,60)}}
- function ding(v){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol(v*rnd(.75,1));s.buffer=bells[Math.random()*2|0];s.playbackRate.value=rnd(.97,1.04);s.connect(g).connect(out);s.start()}
+  taps=[tap(0,.03),tap(.5,.09)];{const z=ac.createBufferSource();z.buffer=zip();z.loop=true;drag=vol(0);drag.src=z;z.connect(band('highpass',700,.5)).connect(band('lowpass',6500,.4)).connect(drag).connect(out);z.start()}clicks={range:tock(780,75),select:tock(1500,150),key:tock(520,60)}}
+ // k: 0 a nibble, 1 a solid knock
+ function nib(v,k=0){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol(v*rnd(.75,1));s.buffer=taps[k];s.playbackRate.value=rnd(.9,1.1);s.connect(g).connect(out);s.start()}
  function click(k){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol({range:.5,select:.26,key:.45}[k]);s.buffer=clicks[k];s.playbackRate.value=rnd(.96,1.04);s.connect(g).connect(out);s.start()}
  let cut=null;function drill(){if(!on||!ac||ac.state!='running')return;cut??=auger();const s=ac.createBufferSource(),g=vol(.5);s.buffer=cut;s.playbackRate.value=rnd(.97,1.04);s.connect(g).connect(out);s.start()}
  // ---- karimba ----
@@ -54,12 +57,14 @@ window.SND=(()=>{
  // must run from a tap: phones keep sound locked until then
  function wake(){if(!on)return;try{if(!ac)build();if(ac.state!='running')ac.resume();out.gain.setTargetAtTime(.9,ac.currentTime,.8)}catch{}}
  function set(v){on=v?1:0;if(on)wake();else if(ac){out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(0,ac.currentTime,.05);setTimeout(()=>{if(!on)ac.suspend()},300)}}
- // y: rod tip height in feet. ring: how hard the bell is shaking, 0 to 1
- function tick(dt,y,ring){if(!on||!ac||ac.state!='running')return;const t=ac.currentTime;
+ // y: rod tip height in feet. bite: a fish has the lure. run: how fast it is pulling line off the reel, 0 to 1
+ function tick(dt,y,bite,run=0){if(!on||!ac||ac.state!='running')return;const t=ac.currentTime;
   const v=tip==null?0:Math.min(14,Math.abs(y-tip)/dt);tip=y;sp+=(v-sp)*Math.min(1,dt*22);const k=Math.max(0,Math.min(1,(sp-1.2)/8));
   swish.gain.setTargetAtTime(.34*k**1.2,t,.025);sband.frequency.setTargetAtTime(750+1900*k,t,.03);
   if((gt-=dt)<0){gt=rnd(1.8,4.5);const g=Math.random()**1.4;gust.gain.setTargetAtTime(.1+.17*g,t,rnd(.8,1.8));whis.g.gain.setTargetAtTime(.02+.1*g*g,t,1.4);whis.frequency.setTargetAtTime(620+rnd(0,120)+300*g,t,1.6)}
-  if(ring>0&&(next-=dt)<0){next=rnd(.5,1.5)/(3+13*ring);ding(.12+.5*ring)}else if(!(ring>0))next=0}
+  if(bite&&(next-=dt)<0){next=rnd(.13,.34);nib(rnd(.4,.6),1)}else if(!bite)next=0;
+  // the ratchet speeds up and slows down with the fish, and stops dead when it does
+  drag.gain.setTargetAtTime(run?.24+.34*run:0,t,run?.03:.025);if(run)drag.src.playbackRate.setTargetAtTime((.55+.8*run)*(1+.09*Math.sin(t*9)+.05*Math.sin(t*23)),t,.05)}
  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(on)ac.resume()});
  for(const e of['pointerdown','touchend','pointerup','click','keydown'])addEventListener(e,()=>{if(on&&ac&&ac.state!='running'&&!document.hidden)ac.resume()},true);
- return{set,wake,tick,music,get live(){return!!ac&&ac.state=='running'},ding,click,drill,auger,get ac(){return ac},get out(){return out}}})();
+ return{set,wake,tick,music,get live(){return!!ac&&ac.state=='running'},nib,click,drill,auger,get ac(){return ac},get out(){return out}}})();

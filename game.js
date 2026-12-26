@@ -190,8 +190,8 @@ function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.4
 // letting out the first line: the lure sinks slowly enough to follow on the dial, and fish hold off until it is set
 let told=0;
 // how fast line moves while the reel is held, in ft a second. It starts gently for small changes, builds fast, and eases off just above bottom
-const lineV=()=>hold<0?Math.min(Math.max(11,G.b/4),3+holdT*14):Math.min(Math.max(5.5,G.b/7)*Math.sqrt(LURES[set.lure].fall/3),2.5+holdT*5)*clamp((G.b-G.z)/5,.25,1);
-function lower(dt){const old=G.z,v=G.z<1.4?2:lineV();if(hold)holdT+=dt; // slow and steady through the hole itself
+const lineV=()=>hold<0?Math.min(Math.max(6.5,G.b/7),1.8+holdT*6):Math.min(Math.max(3.3,G.b/12)*Math.sqrt(LURES[set.lure].fall/3),1.5+holdT*2.5)*clamp((G.b-G.z)/5,.25,1);
+function lower(dt){const old=G.z,v=G.z<1.4?1.5:lineV();if(hold)holdT+=dt; // slow and steady through the hole itself
 
  const go=hold;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-v*dt,0);
  G.vz=(G.z-old)/dt;G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));
@@ -230,7 +230,7 @@ function step(dt){if(FL.lesson.on)FL.lesson.tick(dt);tick(dt);if(trip?.done&&!se
  if(G.z>G.b-.08&&G.vz>.3)G.mud=6;G.mud=Math.max(0,G.mud-dt);
  // other anglers' sonar
  G.nbT-=dt;if(G.nb)G.nb.a+=dt*G.nb.v;if(G.nbT<0){if(G.nb){G.nb=null;G.nbT=rnd(40,90)}else{if(R()<p.nb)G.nb={k:1+(R()*5|0),a:0,v:rnd(60,140)};G.nbT=rnd(35,60)}}
- dry+=dt;const lk=luck();G.next-=dt*(1+lk)*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)*(trip?.b.length&&!set.free?1.15:1)/clamp(p.sum,.35,1.25)}
+ dry+=dt;const lk=luck();G.next-=dt*(1+lk)*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)*(trip?.b.length&&!set.free?1.05:1)/clamp(p.sum,.35,1.25)}
  G.idle=G.fish.length?0:(G.idle||0)+dt;
  let load=0;
  for(const f of G.fish){const s=SP[f.id];f.age+=dt;const like=lu.like[f.id]*(1+lk*.35),dz=f.z-G.z,dist=Math.hypot(f.x,dz);let tz=G.b-f.home,sp=s.spd*.35;
@@ -257,7 +257,7 @@ function step(dt){if(FL.lesson.on)FL.lesson.tick(dt);tick(dt);if(trip?.done&&!se
    if(f.int<.04){f.st='leave';if(dist<5&&!G.noteT)say(lost?'It would not follow that high, and turned back down.':run?'You pulled away and it gave up the chase.':'It lost interest and left. Try a different cadence on the next one.')}
    if(f.int>.85&&dist<.75&&!f.bite&&!(f.nib>0)&&!G.fish.some(o=>o.bite||o.nib>0)&&R()<dt*(Math.abs(G.vz)<.25?1.1:.4)){f.bite=0;f.nib=f.nib||rnd(.7,1.7);f.tick=0}
    // light taps first, then the rod tip loads
-   if(f.nib>0){f.nib-=dt;tz=G.z;f.x*=.9;f.tick-=dt;if(f.tick<=0){f.tick=rnd(.22,.42);f.tap=.09;if(set.alert)flash('nib','Nibble... wait',.7);buzz([22,50,22]);SND.ding(.3);SND.ding(.16)}f.tap-=dt;if(f.tap>0)load=.2;
+   if(f.nib>0){f.nib-=dt;tz=G.z;f.x*=.9;f.tick-=dt;if(f.tick<=0){f.tick=rnd(.22,.42);f.tap=.09;if(set.alert)flash('nib','Nibble... wait',.7);buzz([22,50,22]);SND.nib(.42)}f.tap-=dt;if(f.tap>0)load=.2;
     if(f.nib<=0){f.nib=0;f.bite=rnd(1.3,2.2);if(set.alert)flash('bite','BITE! Set the hook!',9);buzz([110,40,160,40,200])}}
    if(f.bite){f.bite-=dt;tz=G.z;f.x*=.8;load=.35+.3*Math.sin(f.age*22);if(f.bite<=0){f.bite=0;if(set.alert)flash('miss','It let go',1.4);f.int=R()<.35?.55:0;say('It let go. Fine if you meant to pass on it. Set sooner if you didn\'t.')}}}
   else{f.x+=f.side*.8*dt;if(Math.abs(f.x)>G.b*.14+4)f.gone=1}
@@ -272,7 +272,7 @@ function charge(f,dt){const oz=f.z,dz=G.z-f.z,D=Math.hypot(f.x,dz)||.01;f.v=Math
   if(R()<(G.A>.3?.8:.45))return hookUp(f,1);
   buzz(130);G.bend=.45;f.st='look';f.int=.7;f.cool=rnd(1.5,3.5);f.x=.5*f.side;f.z=Math.min(G.b-.15,f.z+1.5);f.hot=R()<.6;say(`It slashed at your lure and missed.${f.hot?' Keep it moving, it may come back.':''}`,4)}
  else if(f.chT>4){f.st='look';f.int=.5;f.cool=4}}
-function hookUp(f,slam){flash('on',slam?'SLAMMED IT! Fish on!':'FISH ON!',1.6);buzz(slam?[280,50,280,50,160]:200);for(let i=0;i<(slam?5:2);i++)setTimeout(()=>SND.ding(.6),i*45);f.nib=0;f.st='look';acted=1;dry=0;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
+function hookUp(f,slam){flash('on',slam?'SLAMMED IT! Fish on!':'FISH ON!',1.6);buzz(slam?[280,50,280,50,160]:200);SND.nib(slam?.95:.7,1);f.nib=0;f.st='look';acted=1;dry=0;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
  if(f)hookUp(f)
  else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the BITE flash.':'Nothing there. Wait for a mark to slide up into your jig.')}}
@@ -285,7 +285,7 @@ function fight(dt){const F=G.fight;
  if(big>.45&&!F.bolt&&f.z<Math.min(7,G.b*.4)){F.bolt=1;F.run=1;F.runT=rnd(1.4,2)*(.8+.5*big);say('It saw the hole! Let it go.',2)}
  F.bz=(F.bz||0)-dt;if(F.bz<0&&(F.run||F.ten>.78)){F.bz=.16;buzz(F.ten>.78?110:45)}
  const reel=hold<0,to=(reel?F.run?.56:.5:.16)+F.run*(reel?Math.min(.5,pow*.85):pow*.35);F.ten+=(to-F.ten)*Math.min(1,dt*2);
- const v=F.run?pow*(reel?.8:3-1.3*big)*tire+.15:reel?-Math.max(2.4,G.b/9):.15; // nobody gains line on a running fish
+ const v=F.run?pow*(reel?.8:3-1.3*big)*tire+.15:reel?-Math.max(2.4,G.b/9):.15;F.v=v; // nobody gains line on a running fish
  f.z=clamp(f.z+v*dt,.5,G.b-.3);f.x=Math.sin(performance.now()/500)*.4*F.run;G.z=Math.max(.5,f.z-.1);
  F.over=Math.max(0,F.over+(F.ten>.78?dt*(F.slam?.5:1):(.24*big-.45)*dt)); // strain adds up over the fight and only eases slowly
  F.slack=F.ten<.18?F.slack+dt:0;G.bend=F.ten;$('ten').style.left=clamp(F.ten,0,1)*100+'%';
@@ -380,7 +380,7 @@ for(const k in KEYS)for(const e of[$('key-'+k),$('h-'+k)]){let t=0,held=0;const 
  e.onpointerdown=()=>{held=0;FL.press=k;clearTimeout(t);if(HOLD[k])t=setTimeout(()=>{held=1;if(!dead0())HOLD[k]()},650)};e.onpointerup=e.onpointerleave=e.onpointercancel=off;e.oncontextmenu=v=>v.preventDefault();
  e.onclick=()=>{acted=1;if(!held){click(15);if(!dead0())KEYS[k]()}held=0}}
 const cyc=id=>$(id).onclick=()=>{set[id]=1-set[id];ui();save();if(id=='snd'){SND.set(set.snd);mute()}if(id=='buzz')buzz([40,60,120]);if(id!='snd'||!set.snd)deaf()},
- deaf=()=>{if(!set.alert&&!set.snd&&!(set.buzz&&HAP))say('With Bite alert, Sound and Buzz all off, only the dial shows a bite. Turn Sound on to hear the bell.',7)};['snd','buzz','alert'].forEach(cyc);
+ deaf=()=>{if(!set.alert&&!set.snd&&!(set.buzz&&HAP))say('With Bite alert, Sound and Buzz all off, only the dial shows a bite. Turn Sound on to hear it.',7)};['snd','buzz','alert'].forEach(cyc);
 // tap a tip and the coach folds away to a megaphone, which leaves the jigging meter and more room for the flasher
 const coachTo=v=>{set.hint=v;ui();save();mini();coach()},mini=()=>{rig.classList.toggle('mini',!set.hint);const c=$('coach');c.setAttribute('aria-expanded',!!set.hint);set.hint?c.removeAttribute('aria-label'):c.setAttribute('aria-label','Show coaching tips');lay()};
 $('hint').onclick=()=>coachTo(1-set.hint);$('coach').onclick=()=>{click(7);coachTo(1-set.hint)};$('coach').onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();coachTo(1-set.hint)}};$('night').onclick=()=>{set.time=set.time==2?0:2;set.night=set.time==2?1:0;SPOT=LK.current();ui();save()};
@@ -521,8 +521,8 @@ function ui(){const sm=(i,t,on)=>{$('key-'+i).querySelector('small').textContent
 function drawLog(){const u=$('log');u.textContent='';if(!log.length){const l=document.createElement('li');l.textContent='No fish yet. Landed fish are listed here.';u.append(l)}
  for(const c of log.slice(0,10)){const l=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=SP[c.id]?.n||'Fish';s.textContent=`${c.len} in, ${c.lb} lb${c.at?', '+c.at:''}${c.kept==null?'':c.kept?', kept':', released'}`;l.append(b,s);u.append(l)}}
 function save(){if(FL.lesson.on)return;try{localStorage.setItem('flasher-v2',JSON.stringify({set,log,holes,trip,best}))}catch{}}
-// how hard the rattle bell on the rod tip shakes: a bite rings it, a hooked fish keeps it going, and a run sets it off
-const ringing=()=>{const F=G.fight;if(F)return F.run?.65+.35*F.ten:hold<0?.18+.3*F.ten:.05;return G.fish.some(f=>f.bite)?.55:0};
+// what the reel and rod sound like: knocks while a fish has the lure, line stripping off while it runs
+const biting=()=>!G.fight&&G.fish.some(f=>f.bite)?1:0,stripping=()=>{const F=G.fight;return F?.run&&F.out==null?clamp(.25+(F.v||2)/9,.3,1):0};
 
 /* example strips use the same sonar model as the dial, laid out flat: surface left, bottom right */
 const EX=[
@@ -537,13 +537,13 @@ $('reads').innerHTML=EX.map((e,i)=>`<div><h3>${e[0]}</h3><canvas id="ex${i}" rol
 function strips(){if(!$('reads').clientWidth)return;EX.forEach((e,i)=>{const[x,w,h]=fit($('ex'+i)),n=300,s={gain:9,cone:1,ir:0,pal:set.pal,...e[3]},v=scan({b:28,sl:e[2].sl,jig:{z:e[2].jig,e:2},fish:e[2].fish},s,n,i=>i/n*34,34/n);x.clearRect(0,0,w,h);for(let j=0;j<n;j++){const c=colour(v[j],s);if(c){x.fillStyle=c;x.fillRect(j/n*w,0,w/n+.6,h)}}const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,'#050607');q.addColorStop(.22,'#05060700');q.addColorStop(.78,'#05060700');q.addColorStop(1,'#050607');x.fillStyle=q;x.fillRect(0,0,w,h)})}
 const ro=new ResizeObserver(strips);ro.observe($('reads'));
 
-function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;{const m=splash||$('mapd').open;SND.music(m&&tune?1:0,!m||tune)}if(!splash&&!document.querySelector('dialog[open]')){step(dt);SND.tick(dt,man+G.pat,document.querySelector('dialog[open]')?0:ringing())}else SND.tick(dt,man+G.pat,0);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
+function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;{const m=splash||$('mapd').open;SND.music(m&&tune?1:0,!m||tune)}if(!splash&&!document.querySelector('dialog[open]')){step(dt);{const q=document.querySelector('dialog[open]');SND.tick(dt,man+G.pat,q?0:biting(),q?0:stripping())}}else SND.tick(dt,man+G.pat,0,0);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
 // title screen: the game waits underneath until it is tapped away
 let splash=1,onplay,tune=0;rig.inert=true;
 // free means no clock and no bucket. Only the guided lesson plays that way
 const go=(free,then=onplay)=>{if(!splash)return;splash=0;SND.set(set.snd);if(set.tilt&&navigator.maxTouchPoints)FL.tilt.begin(1);awake();set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');then?.()};
 // phones hold sound back until a touch, so the title screen opens muted and the speaker starts the music. The speaker is for the music and
-// the breeze behind it on the title and the map. The bell, clicks and auger follow Sound under Options
+// the breeze behind it on the title and the map. The ticks, reel and auger follow Sound under Options
 const mute=()=>document.querySelectorAll('.spk').forEach(b=>{const v=tune&&set.snd;b.setAttribute('aria-pressed',!v);b.setAttribute('aria-label',v?'Stop the music':'Play the music')});
 document.querySelectorAll('.spk').forEach(b=>b.onclick=()=>{tune=tune&&set.snd?0:1;if(tune){set.snd=1;SND.set(1);ui();save()}mute()});
 $('play').onclick=()=>go();const how=()=>{$('hplay').parentNode.hidden=!splash;$('how').showModal();$('how').querySelector('.hbody').scrollTop=0};
