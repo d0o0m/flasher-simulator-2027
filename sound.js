@@ -1,4 +1,5 @@
-// All sound is made here, with no audio files: a breeze over the ice, the swish of the rod tip and the rattle bell clipped to it.
+// All sound is made here, with no audio files: a breeze over the ice, the swish of the rod tip, the rattle bell clipped to it,
+// and a slow karimba tune for the title screen and the lake map.
 window.SND=(()=>{
  let ac,out,gust,whis,swish,sband,bells=[],clicks={},on=0,tip=null,sp=0,next=0,gt=0;
  const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -21,6 +22,24 @@ window.SND=(()=>{
   bells=[bell(2650),bell(3120)];clicks={range:tock(780,75),select:tock(1500,150),key:tock(520,60)}}
  function ding(v){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol(v*rnd(.75,1));s.buffer=bells[Math.random()*2|0];s.playbackRate.value=rnd(.97,1.04);s.connect(g).connect(out);s.start()}
  function click(k){if(!on||!ac||ac.state!='running')return;const s=ac.createBufferSource(),g=vol({range:.5,select:.26,key:.45}[k]);s.buffer=clicks[k];s.playbackRate.value=rnd(.96,1.04);s.connect(g).connect(out);s.start()}
+ // ---- karimba ----
+ // one plucked tine: a round, long note, a glassy overtone that dies early, a little buzz and the thumb leaving the metal
+ const tines={},tine=m=>tines[m]??=(()=>{const r=ac.sampleRate,f=440*2**((m-69)/12),len=Math.min(3.2,2.9*(330/f)**.35+.5),n=len*r|0,b=ac.createBuffer(1,n,r),d=b.getChannelData(0),k=1.5*(f/330)**.55;
+  for(let i=0;i<n;i++){const t=i/r,w=6.2832*f*t;d[i]=(Math.sin(w)*Math.exp(-k*t)+.22*Math.sin(2*w)*Math.exp(-k*2.6*t)+.1*Math.sin(3.01*w)*Math.exp(-k*5*t)+.15*Math.sin(5.42*w)*Math.exp(-14*t)+(Math.random()*2-1)*.12*Math.exp(-t*260))*Math.min(1,t*700)*Math.min(1,(n-i)/2000)*.5}return b})();
+ // eight bars of eighth notes. The left thumb rolls the chord, the right thumb sings over it; 0 is a rest
+ const ROLL=[[60,67,72,67,76,67,72,67],[59,67,71,67,74,67,71,67],[57,64,69,64,72,64,69,64],[60,65,69,65,72,65,69,65],[65,69,72,69,77,69,72,69],[64,67,72,67,76,67,72,67],[62,65,69,65,74,65,69,65],[62,67,71,67,74,71,67,0]],
+  TUNE=[[76,0,0,79,0,0,76,0],[74,0,0,0,71,0,74,0],[72,0,0,76,0,0,81,0],[79,0,0,76,0,0,0,0],[81,0,0,84,0,0,81,0],[79,0,0,0,76,0,74,0],[77,0,0,74,0,0,76,0],[74,0,0,0,0,0,0,0]],
+  END=[[76,0,0,79,0,0,84,0],[83,0,0,79,0,0,74,0],[76,0,0,72,0,0,69,0],[72,0,0,0,69,0,72,0],[77,0,76,0,72,0,69,0],[76,0,0,72,0,0,67,0],[69,0,0,74,0,0,71,0],[72,0,0,0,0,0,0,0]],STEP=.36;
+ let mus,want=0,pos=0,at=0,quiet=0;
+ function musBuild(){mus=vol(0);const dry=vol(.8),wet=vol(.34),rv=ac.createConvolver(),r=ac.sampleRate,n=2.4*r|0,b=ac.createBuffer(2,n,r);for(const c of[0,1]){const d=b.getChannelData(c);let l=0;for(let i=0;i<n;i++){l+=((Math.random()*2-1)-l)*.32;d[i]=l*Math.exp(-i/r*2.6)*Math.min(1,i/r*60)}}rv.buffer=b;mus.connect(dry).connect(out);mus.connect(rv).connect(wet).connect(out)}
+ const pluck=(m,v,t)=>{const s=ac.createBufferSource(),g=vol(v*rnd(.88,1.08));s.buffer=tine(m);s.detune&&(s.detune.value=rnd(-4,4));s.connect(g).connect(mus);s.start(Math.max(ac.currentTime,t+rnd(-.008,.012)))};
+ // called every frame. Notes are laid down well ahead, so a busy moment never makes the tune stumble
+ function music(v){if(!on||!ac||ac.state!='running')return;const t=ac.currentTime;if(!mus)musBuild();
+  if(v!=want){want=v;mus.gain.cancelScheduledValues(t);mus.gain.setTargetAtTime(v?.85:0,t,v?.5:.9);if(v&&t-quiet>6){pos=0;at=t+.25}if(!v)quiet=t}
+  if(!v)return;if(at<t)at=t+.05;
+  while(at<t+1.6){const i=pos%8,bar=(pos>>3)%8,pass=(pos>>6)%4,a=ROLL[bar][i],m=pass==0?0:(pass==3?END:TUNE)[bar][i],slow=bar==7&&i>4?.05*(i-4):0;
+   if(a&&!(pass==0&&i%2&&bar<4))pluck(a,i?.3:.46,at);if(m){pluck(m,.62,at);if(pass==2&&i==0)pluck(m-12<57?m:m-12,.26,at+.03)}
+   at+=STEP+slow;pos++}}
  // must run from a tap: phones keep sound locked until then
  function wake(){if(!on)return;try{if(!ac)build();if(ac.state!='running')ac.resume();out.gain.setTargetAtTime(.9,ac.currentTime,.8)}catch{}}
  function set(v){on=v?1:0;if(on)wake();else if(ac){out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(0,ac.currentTime,.05);setTimeout(()=>{if(!on)ac.suspend()},300)}}
@@ -32,4 +51,4 @@ window.SND=(()=>{
   if(ring>0&&(next-=dt)<0){next=rnd(.5,1.5)/(3+13*ring);ding(.12+.5*ring)}else if(!(ring>0))next=0}
  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(on)ac.resume()});
  for(const e of['pointerup','click'])addEventListener(e,()=>{if(on&&ac&&ac.state!='running'&&!document.hidden)ac.resume()},true);
- return{set,wake,tick,ding,click,get ac(){return ac},get out(){return out}}})();
+ return{set,wake,tick,music,get live(){return!!ac&&ac.state=='running'},ding,click,get ac(){return ac},get out(){return out}}})();
