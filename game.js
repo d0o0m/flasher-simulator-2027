@@ -229,7 +229,7 @@ function step(dt){if(FL.lesson.on)FL.lesson.tick(dt);tick(dt);if(trip?.done&&!se
  if(G.z>G.b-.08&&G.vz>.3)G.mud=6;G.mud=Math.max(0,G.mud-dt);
  // other anglers' sonar
  G.nbT-=dt;if(G.nb)G.nb.a+=dt*G.nb.v;if(G.nbT<0){if(G.nb){G.nb=null;G.nbT=rnd(40,90)}else{if(R()<p.nb)G.nb={k:1+(R()*5|0),a:0,v:rnd(60,140)};G.nbT=rnd(35,60)}}
- dry+=dt;const lk=luck();G.next-=dt*(1+lk)*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)*(trip?.b.length&&!set.free?1.45:1)/clamp(p.sum,.35,1.25)}
+ dry+=dt;const lk=luck();G.next-=dt*(1+lk)*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)*(trip?.b.length&&!set.free?1.15:1)/clamp(p.sum,.35,1.25)}
  G.idle=G.fish.length?0:(G.idle||0)+dt;
  let load=0;
  for(const f of G.fish){const s=SP[f.id];f.age+=dt;const like=lu.like[f.id]*(1+lk*.35),dz=f.z-G.z,dist=Math.hypot(f.x,dz);let tz=G.b-f.home,sp=s.spd*.35;
@@ -275,18 +275,24 @@ function hookUp(f,slam){flash('on',slam?'SLAMMED IT! Fish on!':'FISH ON!',1.6);b
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
  if(f)hookUp(f)
  else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the BITE flash.':'Nothing there. Wait for a mark to slide up into your jig.')}}
-function fight(dt){const F=G.fight;F.t=(F.t||0)+dt;if(F.t>.6&&!F.run&&!hold&&!F.auto){F.auto=1;FL.padWind?.()}const f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]);
- F.runT-=dt;if(F.runT<0){F.slam=0;F.run=F.run?0:1;F.runT=F.run?rnd(.7,1.8):rnd(1.2,3)}
+function fight(dt){const F=G.fight;F.t=(F.t||0)+dt;if(F.t>.6&&!F.run&&!hold&&!F.auto){F.auto=1;FL.padWind?.()}const f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]),big=clamp((f.len-s.len[0])/(s.len[1]-s.len[0]),0,1),tire=Math.max(.35,1-F.t/(25+35*big)); // big: 0 for the smallest of its kind, 1 for a trophy. Every fish tires as the fight goes on
+ F.runT-=dt;if(F.runT<0){F.slam=0;F.run=F.run?0:1;F.runT=F.run?rnd(.7,1.8)*(1+.6*big)*(.5+.5*tire):rnd(1.2,3)*(1-.25*big)}
+ // a good fish finds one more run when it sees the hole
+ if(big>.45&&!F.bolt&&f.z<Math.min(7,G.b*.4)){F.bolt=1;F.run=1;F.runT=rnd(1.4,2)*(.8+.5*big);say('It saw the hole! Let it go.',2)}
  F.bz=(F.bz||0)-dt;if(F.bz<0&&(F.run||F.ten>.78)){F.bz=.16;buzz(F.ten>.78?110:45)}
- const reel=hold<0,to=(reel?.5:.16)+F.run*pow*(reel?.85:.35);F.ten+=(to-F.ten)*Math.min(1,dt*2);
- const v=reel?-Math.max(2.4,G.b/9)*(1-F.run*pow*.9):F.run*pow*3+.15;f.z=clamp(f.z+v*dt,.5,G.b-.3);f.x=Math.sin(performance.now()/500)*.4*F.run;G.z=Math.max(.5,f.z-.1);
- F.over=F.ten>.78?F.over+dt:0;F.slack=F.ten<.18?F.slack+dt:0;G.bend=F.ten;$('ten').style.left=clamp(F.ten,0,1)*100+'%';
- if(F.over>1.3)end('The line snapped. Let off the reel when it runs.');else if(F.slack>3.5)end('Slack line, and it shook free. Keep some reel on it.');
+ const reel=hold<0,to=(reel?F.run?.56:.5:.16)+F.run*(reel?Math.min(.5,pow*.85):pow*.35);F.ten+=(to-F.ten)*Math.min(1,dt*2);
+ const v=F.run?pow*(reel?.8:3-1.3*big)*tire+.15:reel?-Math.max(2.4,G.b/9):.15; // nobody gains line on a running fish
+ f.z=clamp(f.z+v*dt,.5,G.b-.3);f.x=Math.sin(performance.now()/500)*.4*F.run;G.z=Math.max(.5,f.z-.1);
+ F.over=Math.max(0,F.over+(F.ten>.78?dt*(F.slam?.5:1):(.24*big-.45)*dt)); // strain adds up over the fight and only eases slowly
+ F.slack=F.ten<.18?F.slack+dt:0;G.bend=F.ten;$('ten').style.left=clamp(F.ten,0,1)*100+'%';
+ if(F.over>(1.25-.52*big)*(F.lim??=rnd(.8,1.2))){end('');redrop();flash('miss','The line snapped!',1.8);say('Let go of the reel when a fish runs. A new lure is tied on, so hold Out to send it down.',7)}else if(F.slack>3.5)end('Slack line, and it shook free. Keep some reel on it.');
  else if(f.z<1.2){const lb=f.len**3/s.k,top=Math.max(0,...log.filter(l=>l.id==f.id).map(l=>l.len)),c={id:f.id,len:+f.len.toFixed(1),lb:+lb.toFixed(lb<1?2:1),at:SPOT.n};
   buzz([60,60,60,60,220]);log.unshift(c);log=log.slice(0,200);LK.caught();save();drawLog();end('');$('cardh').textContent=c.len+' in '+s.n.toLowerCase();const sc=scoring(),ok=!sc||room(c.id);$('keep').disabled=!ok;$('keep').textContent=ok?'Keep it':'Limit reached';$('cards').hidden=!sc;
   if(sc)$('cards').textContent=ok?`Worth ${points(c.id,c.len)} points${inBkt(c.id)?'':`, plus ${BONUS} for a new species`}. Bucket: ${trip.b.length} of ${SLOTS}.`:`You already kept your limit of ${LIM[c.id]} ${s.n.toLowerCase()}, so this one goes back.`;
   $('cardp').textContent=`About ${c.lb} lb. ${top?c.len>top?'Your biggest yet.':`Your best is ${top} in.`:'Your first one.'}${ok&&SPOT.b>30&&F.from>30?' Fish pulled up from deeper than 30 ft rarely survive release, so the Anglers\' Guide says not to catch and release there.':''}`;
   pop('card');$('cardfish').hidden=!FL.portrait;FL.portrait?.(f.id,f.len,$('cardfish'))}}
+// a fish on the ice, or a broken line, means starting again at the top of the hole
+function redrop(){Object.assign(G,{drop:1,z:0,line:0,vz:0,A:0,up:0,look:0,still:0,fish:[]});set.hook=hold=0;ui();spoolUi()}
 function end(t){G.fight=null;G.fish=[];hold=0;G.line=Math.min(set.hook,Math.max(1,G.z));G.next=rnd(12,24);G.bend=0;$('rig').classList.remove('fighting');grip();if(t)say(t,6)}
 
 const NARROW=()=>`Narrow beam sees fish tight to bottom, but only covers ${ds(across())} across. Press Beam to go wide again and find fish passing by.`;
@@ -422,10 +428,10 @@ function press(d){if(hold===d)return;hold=d;holdT=0;acted=1;if(d>0||G.fight)G.no
 const rel=()=>{if(!hold)return;if(G.drop&&hold>0&&holdT<.4&&G.z<3)say('Keep holding Out. The lure drops until you let go.',4);// the line stops where the lure is, the moment you let go
  if(!G.drop&&!G.fight&&holdT>.25){set.hook=G.line=clamp(G.z+G.pat+man,1,G.b);ui()}hold=0;save()};
 for(const[i,d]of[['up',-1],['down',1]]){const b=$(i);b.onpointerdown=e=>{if(e.pointerType=='mouse')b.setPointerCapture(e.pointerId);press(d)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=rel;b.oncontextmenu=e=>e.preventDefault();
- b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat)press(d)}};b.onkeyup=rel;b.onblur=rel}
+ b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat){b.kd=1;press(d)}}};b.onkeyup=()=>{b.kd=0;rel()};b.onblur=()=>{if(b.kd){b.kd=0;rel()}}} // losing focus only lets go of a key, never of a thumb that has moved to the grip
 // the grip: slide to jig, flick up (or press again) on a bite to set the hook, hold to reel once a fish is on
 let tilt=0;
-function grip(){const now=!G?.fight&&set.alert&&set.hint&&G?.fish.some(f=>f.bite),t=G?.fight?['Hold to reel','Let go when it runs']:now?['Set the hook!',tilt?'Snap the phone up, or tap here':'Flick up, or tap here']:tilt?['Keep your thumb here','Tip the phone to jig, snap it up to set the hook']:['Rod grip','Slide to jig, flick up to set the hook'];$('pad').classList.toggle('now',!!now);if($('gript').textContent!=t[0])$('gript').textContent=t[0];if($('gripd').textContent!=t[1])$('gripd').textContent=t[1]}
+function grip(){const now=!G?.fight&&set.alert&&set.hint&&G?.fish.some(f=>f.bite),pull=G?.fight?.run&&hold<0,t=G?.fight?G.fight.run?['Let go!','It is running']:['Hold to reel','Let go when it runs']:now?['Set the hook!',tilt?'Snap the phone up, or tap here':'Flick up, or tap here']:tilt?['Keep your thumb here','Tip the phone to jig, snap it up to set the hook']:['Rod grip','Slide to jig, flick up to set the hook'];$('pad').classList.toggle('now',!!(now||pull));if($('gript').textContent!=t[0])$('gript').textContent=t[0];if($('gripd').textContent!=t[1])$('gripd').textContent=t[1]}
 {const p=$('pad');let y=null,h=[],own=0;const wind=()=>{own=1;press(-1)};FL.padWind=()=>{if(y!=null&&!own)wind()}; // a thumb already resting on the grip when the fish hits starts reeling
 
  p.onpointerdown=e=>{own=0;y=e.clientY;h=[[e.timeStamp,y]];if(e.pointerType=='mouse')p.setPointerCapture(e.pointerId);p.classList.add('on');if(!G.fight&&G.fish.some(f=>f.bite))strike();if(G.fight)wind()};
@@ -437,7 +443,7 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||splash||e.targ
 addEventListener('keyup',e=>{if('ws'.includes(e.key.toLowerCase()))rel()});addEventListener('blur',rel);
 // only a fish you keep ends up on the snow. A back swipe or a tap left over from reeling must not choose for you
 let kept=0,chose=0,upT=0;const early=()=>performance.now()-upT<500,pop=d=>{upT=performance.now();$(d).showModal()};$('letgo').onclick=()=>{if(early())return;chose=1;$('card').close()};$('keep').onclick=()=>{if(early())return;kept=chose=1;$('card').close()};
-$('card').addEventListener('cancel',e=>e.preventDefault());$('card').addEventListener('close',()=>{if(!chose)return $('card').showModal();chose=0;const c=log[0];if(kept)FL.keepFish?.();const add=kept&&c&&scoring()&&room(c.id);if(add)trip.b.push({id:c.id,len:c.len,lb:c.lb});if(c){c.kept=kept;save();drawLog()}say(add?`In the bucket: ${trip.b.length} of ${SLOTS}, ${score(trip.b)} points. Your lure is on its way back down.`:kept?'Kept. Your lure is on its way back down.':'Released. Your lure is on its way back down.',4);kept=0;chip();if(scoring()&&(trip.b.length>=SLOTS||trip.t<=0))finish()});
+$('card').addEventListener('cancel',e=>e.preventDefault());$('card').addEventListener('close',()=>{if(!chose)return $('card').showModal();chose=0;const c=log[0];if(kept)FL.keepFish?.();const add=kept&&c&&scoring()&&room(c.id);if(add)trip.b.push({id:c.id,len:c.len,lb:c.lb});if(c){c.kept=kept;save();drawLog()}say(add?`In the bucket: ${trip.b.length} of ${SLOTS}, ${score(trip.b)} points. Hold Out to send your lure back down.`:(kept?'Kept.':'Released.')+' Hold Out to send your lure back down.',5);kept=0;redrop();chip();if(scoring()&&(trip.b.length>=SLOTS||trip.t<=0))finish()});
 // the bucket: a look inside during the trip, the score at the end of it
 const row=(a,b,cl)=>{const l=document.createElement('li'),x=document.createElement('span'),y=document.createElement('b');x.textContent=a;y.textContent=b;if(cl)l.className=cl;l.append(x,y);return l};
 // how each kept fish stands in the bucket, tail up: turn, shift across, shift down
