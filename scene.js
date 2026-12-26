@@ -288,7 +288,7 @@ function reel(t,d,night,W,H){const e=el('reel').getBoundingClientRect(),o=st.get
  const e1=Math.min(1,d*12);qv+=((ho<0&&!run?F?-8:-13:0)-qv)*e1;qa+=qv*d;crank.rotation.z=qa;knob2.rotation.z=-qa;
  // the rotor winds line on, then coasts round to rest with the bail toward you. Letting line out flips the bail open
  const R1=6.2832;if(qv<-1)qr-=qv*2.1*d;else{const to=Math.ceil(qr/R1-.02)*R1;qr+=(to-qr)*Math.min(1,d*7)}rotor.rotation.x=qr;bail.rotation.y+=((ho>0&&!run?-1.9:0)-bail.rotation.y)*Math.min(1,d*14);if(run)spool.rotation.x+=d*16;
- ql=(ql+go*d*(run?3.4:1.8)+10)%1;dash.forEach((m,i)=>{m.visible=!!go;m.position.copy(qg.userData.A).addScaledVector(qg.userData.dir,(i/5+ql)%1)});qy=run&&!calm?Math.sin(t*.09)*.012:0;qg.position.y=qh+qy;
+ ql=(ql+go*d*(run?3.4:go>0?1.2:1.8)+10)%1;dash.forEach((m,i)=>{m.visible=!!go;m.position.copy(qg.userData.A).addScaledVector(qg.userData.dir,(i/5+ql)%1)});qy=run&&!calm?Math.sin(t*.09)*.012:0;qg.position.y=qh+qy;
  const k=[w,h,pr].join();if(k!=qs){qs=k;qc.aspect=w/h;qc.fov=20;qc.position.set(0,0,7);qc.updateProjectionMatrix();const f=2*8.2*Math.tan(10*Math.PI/180);qp.scale.set(f*w/h,f,1);
   const b=Math.min(1.02,w/h*1.05);qg.scale.setScalar(b);qg.position.x=-.03;qp.material.map?.dispose();qp.material.map=canv(Math.round(w*pr),Math.round(h*pr),c=>{c.scale(pr,pr);const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#2d373de6');g.addColorStop(1,'#12181cf2');c.fillStyle=g;c.beginPath();c.roundRect(.5,.5,w-1,h-1,12);c.fill();c.strokeStyle='#4a575e';c.stroke()});qp.material.needsUpdate=true}
  Q.environmentIntensity=.95-.45*night;R.toneMappingExposure=.95;const ac=R.autoClear;R.autoClear=false;R.setViewport(x,y,w,h);R.setScissor(x,y,w,h);R.clearDepth();R.render(Q,qc);R.autoClear=ac}

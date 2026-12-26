@@ -81,7 +81,11 @@ function build(){L=lake();const bx=[W,0,H,0];for(let a=0;a<W*H;a++)if(L.D[a]){co
    for(let q=0;q<s.length;q+=2){const u=P[s[q]],v=P[s[q+1]];p.moveTo(...u);p.lineTo(...v);mids.push([(u[0]+v[0])/2,(u[1]+v[1])/2,Math.atan2(v[1]-u[1],v[0]-u[0])])}}
   lines.push({lv,p,mids})}
  shade()}
-function shade(){tint=null;if(!target||!L.has.includes(target))return;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H);for(let j=0;j<H;j++)for(let i=0;i<W;i++){const q=info(L,i,j),v=q.d>=3?score(L,target,q,set.season,set.time):0,a=(j*W+i)*4;im.data[a]=255;im.data[a+1]=106;im.data[a+2]=30;im.data[a+3]=ss(.38,.75,v)*190}x.putImageData(im,0,0);tint=c}
+// shading is against the best water in this lake right now, so a slow time of day still shows where a fish holds, only fainter
+let slow='';
+function shade(){tint=null;slow='';if(!target||!L.has.includes(target))return;const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H),V=new Float32Array(W*H);let top=0,bq=null;for(let j=0;j<H;j++)for(let i=0;i<W;i++){const q=info(L,i,j),v=q.d>=3?score(L,target,q,set.season,set.time):0;V[j*W+i]=v;if(v>top){top=v;bq=q}}
+ const k=Math.min(1,top/.8)||1,al=top<.4?125:190;for(let a=0;a<W*H;a++){const p=a*4;im.data[p]=255;im.data[p+1]=106;im.data[p+2]=30;im.data[p+3]=ss(.38,.75,V[a]/k)*al}
+ if(bq&&top<.45){const t=[0,1,2].map(t=>score(L,target,bq,set.season,t)),b=t.indexOf(Math.max(...t));if(t[b]>top*1.5)slow=`Slow ${['by day','at dawn and dusk','at night'][set.time]}, best ${['by day','at dawn and dusk','at night'][b]}. `}x.putImageData(im,0,0);tint=c}
 const cv=()=>$('mapc'),fitK=()=>{const c=cv();return Math.max(c.clientWidth/W,c.clientHeight/(H+2*PAD))},scale=()=>fitK()*view.k;
 const toMap=(X,Y)=>{const c=cv(),s=scale();return[(X-c.clientWidth/2)/s+view.x,(Y-c.clientHeight/2)/s+view.y]};
 function draw(){const c=cv(),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(!w||!L)return;if(c.width!=Math.round(w*r)||c.height!=Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}
@@ -97,7 +101,7 @@ function draw(){const c=cv(),r=Math.min(3,devicePixelRatio||1),w=c.clientWidth,h
  const ft=[200,500,1000,2000].find(f=>f/CELL*s>60)||2000,bw=ft/CELL*s;x.fillStyle='#fffd';x.fillRect(10,h-34,bw+14,26);x.fillStyle='#12242e';x.fillRect(17,h-15,bw,3);x.font='600 13px Barlow,sans-serif';x.fillText(ft.toLocaleString()+' ft',17+bw/2,h-25)}
 function text(){const q=pt&&info(L,pt.x,pt.y),ok=q&&q.d>=3;$('drill').disabled=!ok;$('mdepth').textContent=q&&q.d>.3?q.d.toFixed(0)+' ft':'--';$('mplace').textContent=!q?'Tap the lake to check a spot.':q.d<=.3?'That is shore. Tap on the lake.':place(q);
  const u=$('mfit');u.textContent='';if(ok)for(const[sp,v]of L.has.map(s=>[s,score(L,s,q,set.season,set.time)]).sort((a,b)=>(b[0]==target)-(a[0]==target)||b[1]-a[1]).slice(0,3)){const l=document.createElement('li'),a=document.createElement('span'),b=document.createElement('i'),e=document.createElement('b');a.textContent=NAMES[sp];e.textContent=v>.7?'Strong':v>.4?'Fair':v>.12?'Slim':'Poor';b.style.setProperty('--w',Math.min(100,v*90)+'%');l.append(a,b,e);u.append(l)}
- $('mdeep').hidden=!(ok&&q.d>30);$('mrule').textContent=target?NAMES[target]+': '+RULE[target][set.season]:'Tap a fish to shade its best water, or try a random lake.';
+ $('mdeep').hidden=!(ok&&q.d>30);$('mrule').textContent=target?NAMES[target]+': '+slow+RULE[target][set.season]:'Tap a fish to shade its best water, or try a random lake.';
  {const c=cur();$('mlaken').textContent=c.n;$('mlaked').textContent=c.d}}
 function ui(){if(!L.has.includes(target))target='';$('mfish').innerHTML='<option value="">Any fish</option>'+Object.keys(NAMES).sort((a,b)=>L.has.includes(b)-L.has.includes(a)).map(s=>`<option value="${s}">${NAMES[s]}${L.has.includes(s)?'':' (other lake)'}</option>`).join('');$('mfish').value=target;
  // the fish living in this lake, pictured from the game's own 3D models. Tap one to shade its water, tap again to clear

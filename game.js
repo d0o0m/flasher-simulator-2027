@@ -189,7 +189,7 @@ function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.4
 // letting out the first line: the lure sinks slowly enough to follow on the dial, and fish hold off until it is set
 let told=0;
 // how fast line moves while the reel is held, in ft a second. It starts gently for small changes, builds fast, and eases off just above bottom
-const lineV=()=>hold<0?Math.min(Math.max(11,G.b/4),3+holdT*14):Math.min(Math.max(8,G.b/4)*Math.sqrt(LURES[set.lure].fall/3),3+holdT*10)*clamp((G.b-G.z)/5,.25,1);
+const lineV=()=>hold<0?Math.min(Math.max(11,G.b/4),3+holdT*14):Math.min(Math.max(5.5,G.b/7)*Math.sqrt(LURES[set.lure].fall/3),2.5+holdT*5)*clamp((G.b-G.z)/5,.25,1);
 function lower(dt){const old=G.z,v=lineV();if(hold)holdT+=dt;
  const go=hold;if(go>0)G.z=Math.min(G.z+v*dt,G.b);else if(go<0)G.z=Math.max(G.z-v*dt,0);
  G.vz=(G.z-old)/dt;G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));
