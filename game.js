@@ -1,0 +1,447 @@
+{
+// what scene.js reads each frame
+const FL=window.FL={get G(){return G},get man(){return man},get cam(){return cam},get SPOT(){return SPOT},drawDial:(...a)=>drawDial(...a),glow:[0,0,0]};
+const $=i=>document.getElementById(i),R=Math.random,rnd=(a,b)=>a+R()*(b-a),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const RX=['Auto','x1','x2','x4','x10'],RFT=[0,20,40,80,200],RM=[0,10,20,40,100],BEAMS=[['455 kHz',9],['240 kHz',19]];
+// each palette: weak, medium, strong
+const PALS=[['1',['#2fc63c','#ff9f3a','#f0241c']],['2',['#2f7dff','#22d24a','#ff2417']],['3',['#7fd8ff','#2a62ff','#22d24a','#ffe02e','#ff8a12','#ff2417']]];
+/* echo: signal strength. call/near: lure speed (ft/s) liked far away and up close. off: feet above bottom. k: length cubed / k = pounds */
+const SP={
+ perch:{n:'Yellow perch',echo:8,len:[6,14],k:1500,call:1,near:.35,off:[.2,1.2],spd:1,pow:.25,c:['#d9a441','#f4e3b0','#4e5a2a','bars']},
+ walleye:{n:'Walleye',echo:14,len:[13,29],k:2700,call:.9,near:.25,off:[.3,1.5],spd:.9,pow:.55,c:['#a98d3c','#f3ecd2','#5d5226','spots']},
+ crappie:{n:'Black crappie',echo:9,len:[7,15],k:1300,call:.4,near:.1,off:[4,12],spd:.7,pow:.25,c:['#9fb0a4','#eef2ea','#2d3b35','spots']},
+ gill:{n:'Bluegill',echo:6,len:[5,10],k:1000,call:.5,near:.2,off:[.4,2.5],spd:.8,pow:.2,c:['#4f7286','#e59a45','#2c4757','bars']},
+ pike:{n:'Northern pike',echo:17,len:[20,42],k:3500,call:1.2,near:.3,off:[1,4],spd:2,pow:.8,c:['#5d7a3c','#eef0cf','#d9dfa0','spots']},
+ laker:{n:'Lake trout',echo:16,len:[18,38],k:2700,call:1.6,near:5,off:[1,25],spd:3,pow:.85,c:['#5f7068','#f0e9d6','#d5dccb','spots']},
+ whitefish:{n:'Lake whitefish',echo:12,len:[14,25],k:2700,call:1,near:.35,off:[.5,3],spd:1.1,pow:.5},
+ burbot:{n:'Burbot',echo:11,len:[16,35],k:3600,call:.7,near:.3,off:[.15,.7],spd:.7,pow:.5}};
+let SPOT={n:'',b:28,mix:{},sum:1,w:0,nb:.3,se:0}; // the hole being fished, from lakes.js
+const LURES=[
+ {n:'Tungsten jig and waxworm',echo:-3,fall:3,like:{perch:1.1,gill:1.3,crappie:1.2,walleye:.75,pike:.5,laker:.4,whitefish:1.1,burbot:.6}},
+ {n:'Jigging spoon, minnow head',echo:2,fall:2.6,like:{perch:1.15,walleye:1.25,crappie:.8,gill:.5,pike:1.1,laker:1,whitefish:1.1,burbot:1.15}},
+ {n:'Gliding minnow',echo:4,fall:3.4,like:{perch:.9,walleye:1.2,crappie:.7,gill:.3,pike:1.2,laker:1.1,whitefish:.8,burbot:.9}},
+ {n:'White tube jig',echo:3,fall:4.5,like:{perch:.5,walleye:.8,crappie:.6,gill:.2,pike:1.2,laker:1.4,whitefish:.9,burbot:1.2}}];
+const PATS=[{n:'Hold',s:1,r:60},{n:'Quiver',s:1.5,r:120},{n:'Steady',s:6,r:60},{n:'Snap, pause',s:16,r:14}];
+const holes=[];let set={gain:9,range:0,ir:0,pal:0,cone:1,lite:0,met:0,night:0,snd:0,hint:1,buzz:1,v:3,tip:0,lake:0,seed:0,season:1,time:0,hx:-1,hy:-1,hk:-1,lure:1,pat:2,stroke:6,rate:60,hook:26,free:0},log=[],trip=null,best=0;
+// what the unit is doing right now: active key, zoom window top, target cursor, battery readout
+const U={fn:'',fnT:0,zoom:0,zt:0,target:0,tz:0,volt:0,spin:0};FL.U=U;
+FL.set=set;FL.LURES=LURES;
+let G,cam=0,last=0,man=0,phase=0,snap=0,hold=0,holdT=0,fl=0;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- sonar ---------- */
+const M=3.2808,cv=ft=>set.met?ft/M:ft,un=()=>set.met?' m':' ft',ds=(ft,n=0)=>cv(ft).toFixed(n)+un();
+const rangeFt=b=>{const a=set.met?RM.map(v=>v*M):RFT;return set.range?a[set.range]:a.find(v=>v>=b*1.05)};
+const zoomFt=Rg=>Math.min(Rg/4,20);
+const common=(d,s)=>s.gain*1.76-20*Math.log10(Math.max(d,4)/10)-s.ir*.35+[2,-1][s.cone];
+const beam=(x,z,s)=>12*(Math.atan2(Math.abs(x),z)*57.3/(BEAMS[s.cone][1]/2))**2;
+// the bottom straight below answers first, so its mark hides anything closer to bottom than the outer edge of the cone can separate.
+// A wide cone, deep water and a slope (feet per 100 ft) all make that dead zone taller
+const dead=(b,sl,cone)=>{const h=BEAMS[cone][1]/2/57.3;return Math.min(3,.12+b*(1/Math.cos(h)-1)+b*Math.tan(h)*(sl||0)/100)};
+const across=()=>2*G.b*Math.tan(BEAMS[set.cone][1]/2/57.3);
+// E: {b,jig:{z,e},fish:[{x,z,e}],weeds:[{z,e}],inter:[pos]} -> signal per segment (over 0 weak, 8 medium, 16 strong)
+function scan(E,s,n,depthAt,seg){
+ const T=[],add=(d,lv,w)=>{if(lv>-2)T.push([d,lv,w])},out=new Float32Array(n).fill(-99);
+ const W=Math.max(s.cone?.12:.08,seg*.8);
+ if(E.jig)add(E.jig.z,E.jig.e+common(E.jig.z,s),W*.8);
+ for(const f of E.fish)add(Math.hypot(f.x,f.z),f.e+common(f.z,s)-beam(f.x,f.z,s)+rnd(-1.5,1.5),W*(f.len?.6+f.len/17:1.3)*(s.cone?1:.6));
+ for(const w of E.weeds||[])add(w.z,w.e+common(w.z,s)+rnd(-2,2),W);
+ const c0=common(4,s),cb=common(E.b,s),tail=(E.b*.02+.3)*BEAMS[s.cone][1]/14,top=E.b-dead(E.b,E.sl,s.cone);
+ for(let i=0;i<n;i++){const d=depthAt(i);if(d==null)continue;
+  let v=11+c0-d*13;
+  for(const t of T){const q=(d-t[0])/t[2];if(q>-3&&q<3)v=Math.max(v,t[1]-q*q*5)}
+  if(d>=E.b-seg)v=Math.max(v,34+cb-(d-E.b)/tail*10);
+  else if(d>=top)v=Math.max(v,30+cb);
+  else if(d>top-.6)v=Math.max(v,30+cb-(top-d)*110);
+  if(d>=E.b*2-seg)v=Math.max(v,-2+cb-(d-E.b*2)/tail*10);
+  if(R()<.3)v=Math.max(v,s.gain*1.04-20+R()*6);
+  out[i]=v}
+ for(const p of E.inter||[])for(let k=0;k<5;k++){const i=(p+k)%n|0;if(depthAt(i)!=null)out[i]=Math.max(out[i],9+R()*9)}
+ return out}
+const colour=(v,s=set)=>{if(v<=0)return null;const p=PALS[s.pal][1];return p[Math.min(p.length-1,v/(p.length>3?3.6:8)|0)]};
+
+function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);return[x,w,h]}
+const N=525,NA=N;
+function dialMap(){const Rg=rangeFt(G.b),h=N/2|0,zs=zoomFt(Rg);U.zt=clamp(U.zt,0,Rg-zs);
+ return U.zoom?{Rg,h,zs,seg:Rg/(h-8),at:i=>i>h+3&&i<N-4?(i-h-4)/(h-8)*Rg:null}:{Rg,seg:Rg/NA,at:i=>i/NA*Rg}}
+// LCD digits, drawn as segments. (x,y) is the center, h the height
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg','-':'g'};
+function lcd(x,str,cx,cy,h){const w=h*.5,t=h*.13,g=h*.17,W=[...str].reduce((a,c)=>a+(c=='.'?t*1.5:w+g),-g);let q=cx-W/2;const y=cy-h/2;
+ x.lineWidth=t;x.lineCap='butt';for(const c of str){if(c=='.'){x.fillRect(q-g*.35,y+h-t,t,t);q+=t*1.5;continue}
+  const L={a:[t*.6,t/2,w-t*.6,t/2],d:[t*.6,h-t/2,w-t*.6,h-t/2],g:[t*.7,h/2,w-t*.7,h/2],f:[t/2,t*.6,t/2,h/2-t*.35],b:[w-t/2,t*.6,w-t/2,h/2-t*.35],e:[t/2,h/2+t*.35,t/2,h-t*.6],c:[w-t/2,h/2+t*.35,w-t/2,h-t*.6]};
+  x.save();x.transform(1,0,-.08,1,q+h*.04,y);for(const k of SEG[c]||''){const l=L[k];x.beginPath();x.moveTo(l[0],l[1]);x.lineTo(l[2],l[3]);x.stroke()}x.restore();q+=w+g}}
+let buf=null,bufT=0;const lowC=document.createElement('canvas');lowC.width=lowC.height=96;
+// the brushed LED ring behind the marks (base) and its fine grooves and glass shading on top (over)
+const art={};
+function ringArt(w,r0,lw){const c=w/2,mk=()=>{const e=document.createElement('canvas');e.width=e.height=w;return e},a=r0-lw/2,b=r0+lw/2;Object.assign(art,{w,key:'',base:mk(),over:mk(),face:mk()});art.face.height=w;
+ let x=art.base.getContext('2d'),g;x.fillStyle='#0c0c0d';x.fillRect(0,0,w,w);const ring=(r,wd,s,p=0,q=7)=>{x.lineWidth=wd;x.strokeStyle=s;x.beginPath();x.arc(c,c,r,p,q);x.stroke()};
+ if(x.createConicGradient){g=x.createConicGradient(0,c,c);for(const[p,k]of[[0,'#2b2c30'],[.1,'#3c3d41'],[.22,'#74767a'],[.31,'#66686c'],[.42,'#3d3e42'],[.55,'#36373b'],[.68,'#696b6f'],[.76,'#717377'],[.86,'#37383c'],[1,'#2b2c30']])g.addColorStop(p,k)}else g='#4a4b4f';ring(r0,lw,g);
+ for(let i=0;i<260;i++){const p=R()*6.28,l=.5+R()*2.6;ring(a+R()*lw,w*(.0005+R()*.0011),R()<.5?`rgba(255,255,255,${R()*.13})`:`rgba(0,0,0,${R()*.24})`,p,p+l)}
+ x=art.over.getContext('2d');for(let i=0;i<70;i++){const p=R()*6.28;ring(a+R()*lw,w*(.0006+R()*.0009),R()<.4?`rgba(255,255,255,${.04+R()*.1})`:`rgba(0,0,0,${.05+R()*.13})`,p,p+.4+R()*2)}
+ for(let k=1;k<20;k++)ring(a+k*lw/20,w*.0011,'#00000026');
+ // the bezel overhangs the ring: shade from the top, a thin catch light along the bottom
+ g=x.createRadialGradient(c,c+w*.012,b-lw*.45,c,c,b+w*.004);g.addColorStop(0,'#0000');g.addColorStop(.7,'#0000003a');g.addColorStop(1,'#000000d0');ring(r0,lw,g);
+ g=x.createRadialGradient(c,c,a,c,c,a+lw*.22);g.addColorStop(0,'#000000a0');g.addColorStop(1,'#0000');ring(a+lw*.11,lw*.22,g);ring(b-w*.002,w*.0016,'#ffffff30',.6,2.5)}
+// paints the dial on a square context of size w; false when nothing new was scanned
+function drawDial(x,w,t){
+ const c=w/2,ro=w/2,m=dialMap();
+ if(buf&&t-bufT<=(calm?160:45))return false;
+ bufT=t;const E={b:G.b,sl:SPOT.sl,jig:G.z>.4?{z:G.z,e:LURES[set.lure].echo}:null,fish:G.fish,weeds:G.weeds,inter:[]};
+ if(G.nb&&set.ir<G.nb.k)for(let k=0;k<4;k++)E.inter.push((G.nb.a+k*131+k*k*17)%N);
+ buf=scan(E,set,N,m.at,m.seg);
+ if(U.zoom)buf.set(scan(E,set,m.h-6,i=>U.zt+i/(m.h-6)*m.zs,m.zs/m.h),3); // zoomed water on the right half
+ x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.globalAlpha=1;
+ const r0=ro*.88,lw=ro*.212,sum=[0,0,0];if(art.w!=w)ringArt(w,r0,lw);x.drawImage(art.base,0,0);
+ // lit marks: brighter through the middle of the LED strip, softer at its ends
+ const ink={};x.lineCap='butt';x.globalAlpha=set.night?.8:1;
+ for(let i=0;i<N;){const k=colour(buf[i]);let j=i+1;
+  if(k){while(j<N&&colour(buf[j])===k)j++;const a=i/N*6.28319-1.5708,b=(j+.2)/N*6.28319-1.5708;
+   if(!ink[k]){const q=ink[k]=x.createRadialGradient(c,c,r0-lw/2,c,c,r0+lw/2);q.addColorStop(0,k+'70');q.addColorStop(.06,k+'e6');q.addColorStop(.5,k);q.addColorStop(.94,k+'e6');q.addColorStop(1,k+'70')}
+   x.strokeStyle=ink[k];x.lineWidth=lw;x.beginPath();x.arc(c,c,r0,a,b);x.stroke();
+   for(let q=0;q<3;q++)sum[q]+=parseInt(k.slice(1+q*2,3+q*2),16)*(j-i)/N/255}
+  i=j}
+ x.globalAlpha=1;
+ // bloom: a tiny copy scaled back up
+ const lx=lowC.getContext('2d');lx.globalCompositeOperation='copy';lx.drawImage(x.canvas,0,0,w,w,0,0,96,96);
+ x.globalCompositeOperation='lighter';x.imageSmoothingQuality='high';x.globalAlpha=.16;x.drawImage(lowC,0,0,w,w);x.globalAlpha=.12;x.drawImage(lowC,-w*.012,-w*.012,w*1.024,w*1.024);
+ x.globalCompositeOperation='source-over';x.globalAlpha=1;x.drawImage(art.over,0,0);
+ const val=U.volt>0?(12.7-Math.min(1.4,performance.now()/6e6)).toFixed(1):U.fn=='gain'?''+set.gain:U.fn=='noise'?''+set.ir:U.target?cv(U.tz).toFixed(1):m.Rg<G.b?'--':cv(G.b).toFixed(1);
+ // the collar and LCD only repaint when something on them changes
+ const key=[w,val,set.lite,set.night,set.met,set.gain,U.zoom,U.zt,m.zs,m.Rg,U.target,U.tz,U.fn,U.volt>0,document.fonts?.check?.('700 20px "Barlow Condensed"')].join();
+ if(key!=art.key){art.key=key;art.face.width=w;faceArt(art.face.getContext('2d'),w,m,val)}
+ x.drawImage(art.face,0,0);FL.glow=sum;return true}
+function faceArt(x,w,m,val){const c=w/2,ro=w/2;let g;
+ x.imageSmoothingQuality='high';
+
+ // blue lines that frame the zoomed half
+ x.save();x.translate(c,c);const ray=(i,r1,r2,wd,col)=>{const a=i/N*6.28319;x.strokeStyle=col;x.lineWidth=wd;x.beginPath();x.moveTo(Math.sin(a)*r1,-Math.cos(a)*r1);x.lineTo(Math.sin(a)*r2,-Math.cos(a)*r2);x.stroke()};
+ if(U.zoom)for(const i of[1,m.h])ray(i,ro*.775,ro*.985,w*.009,'#3d7bff');
+ // collar with the printed ticks
+ const disc=(r,f)=>{x.beginPath();x.arc(0,0,r,0,7);x.fillStyle=f;x.fill()};
+ disc(ro*.776,'#08080a');g=x.createLinearGradient(-ro*.4,-ro*.77,ro*.4,ro*.77);g.addColorStop(0,'#63646b');g.addColorStop(.5,'#4b4b52');g.addColorStop(1,'#3d3d44');disc(ro*.768,g);
+ x.lineWidth=w*.0016;x.strokeStyle='#ffffff30';x.beginPath();x.arc(0,0,ro*.766,Math.PI*1.05,Math.PI*1.75);x.stroke();
+ x.shadowColor='#0009';x.shadowBlur=w*.002;x.shadowOffsetY=w*.0012;
+ for(let j=0;j<40;j++){const i=j/40*N;if(j==1||j==39)continue;if(!j)ray(i,ro*.6,ro*.63,w*.009,'#d9dadd');else if(j%2)ray(i,ro*.605,ro*.675,w*.0022,'#a9aab0');else ray(i,ro*(j%8==4||j==20?.59:.6),ro*(j%8==4||j==20?.725:.68),w*.0072,'#d3d4d8')}
+ x.textAlign='center';x.textBaseline='middle';x.fillStyle='#dcdde0';x.font=`700 ${w*.035}px "Barlow Condensed",sans-serif`;x.fillText('FLASHER 2027',0,-ro*.703);
+ x.shadowColor='transparent';x.shadowBlur=x.shadowOffsetY=0;
+ // LCD
+ disc(ro*.558,'#0b0b0c');
+ g=x.createLinearGradient(0,-ro*.54,0,ro*.54);if(set.lite){g.addColorStop(0,'#dfe6a4');g.addColorStop(1,'#c3cc7c')}else if(set.night){g.addColorStop(0,'#5d604a');g.addColorStop(1,'#4b4e3b')}else{g.addColorStop(0,'#b0b28c');g.addColorStop(1,'#989a74')}
+ disc(ro*.545,g);
+ // depth under the glass: shade from the rim, light pooling low
+ g=x.createRadialGradient(0,ro*.03,ro*.44,0,0,ro*.545);g.addColorStop(0,'#0000');g.addColorStop(.75,'#1a1c0822');g.addColorStop(1,'#0c0d0488');disc(ro*.545,g);
+ g=x.createLinearGradient(-ro*.4,-ro*.5,ro*.35,ro*.5);g.addColorStop(0,'#ffffff2e');g.addColorStop(.42,'#ffffff08');g.addColorStop(1,'#00000014');disc(ro*.545,g);
+ x.lineWidth=w*.0022;x.strokeStyle='#f4f6d0aa';x.beginPath();x.arc(0,0,ro*.543,.5,2.64);x.stroke();
+ x.shadowColor='#20240c66';x.shadowOffsetX=w*.0018;x.shadowOffsetY=w*.0028;x.shadowBlur=w*.0025;const ink2='#14160f',txt=(t,X,Y,z,wt=700)=>{x.font=`${wt} ${w*z}px "Barlow Condensed",sans-serif`;x.fillText(t,X,Y)};x.fillStyle=x.strokeStyle=ink2;x.textAlign='center';x.textBaseline='middle';
+ const lab=(i,v,z=.047)=>{const a=i/N*6.28319;x.strokeStyle=x.fillStyle=ink2;lcd(x,''+num(v),Math.sin(a)*ro*.425,-Math.cos(a)*ro*.425,w*z)},num=v=>+cv(v).toFixed(1);
+ let pos;
+ if(U.zoom){pos=d=>d>=U.zt&&d<=U.zt+m.zs?3+(d-U.zt)/m.zs*(m.h-6):null;
+  for(const j of[0,1,2])lab([24,m.h/2,m.h-24][j],U.zt+m.zs*j/2,.038);const L=d=>m.h+4+d/m.Rg*(m.h-8);for(const j of[1,2,3])lab(L(m.Rg*j/4),m.Rg*j/4,.038);
+  // marks that show which water is magnified
+  x.strokeStyle=ink2;x.lineWidth=w*.012;x.beginPath();x.arc(0,0,ro*.522,L(U.zt)/N*6.28319-1.5708,L(U.zt+m.zs)/N*6.28319-1.5708);x.stroke()}
+ else{pos=d=>d<=m.Rg?d/m.Rg*NA:null;for(let j=0;j<10;j++)lab(j/10*NA,m.Rg*j/10)}
+ if(U.target){const i=pos(U.tz);if(i!=null){ray(i,ro*.775,ro*.985,w*.004,'#ffffff');const a=i/N*6.28319;x.fillStyle=ink2;x.save();x.rotate(a);x.beginPath();x.moveTo(0,-ro*.53);x.lineTo(-w*.013,-ro*.485);x.lineTo(w*.013,-ro*.485);x.fill();x.restore()}}
+ if(U.fn=='gain'){x.strokeStyle='#2456d6';x.lineWidth=w*(.002+set.gain*.0009);x.beginPath();x.moveTo(-w*.12,w*.093);x.lineTo(w*.12,w*.093);x.stroke()}
+ const fn=U.volt>0?'BATTERY':U.fn=='gain'?'GAIN':U.fn=='noise'?'NOISE':U.fn=='target'||(U.target&&!U.fn)?'TARGET':U.fn=='zoom'?'ZOOM':'DEPTH';
+ x.strokeStyle=x.fillStyle=ink2;x.font=`700 ${w*.034}px "Barlow Condensed",sans-serif`;const tw=x.measureText(fn).width/2+w*.008;txt(fn,0,-w*.062,.034);x.fillRect(-w*.13,-w*.064,w*.13-tw,w*.005);x.fillRect(tw,-w*.064,w*.13-tw,w*.005);x.fillRect(-w*.13,w*.066,w*.26,w*.005);
+ x.globalAlpha=.045;lcd(x,val.replace(/[\d-]/g,'8'),-w*.018,w*.004,w*.094);x.globalAlpha=1;lcd(x,val,-w*.018,w*.004,w*.094);txt(U.volt>0?'V':U.fn=='gain'||U.fn=='noise'?'':set.met?'m':'ft',w*.118,w*.034,.046);
+ x.restore()}
+
+/* ---------- game ---------- */
+// drop: the lure starts in your hand and you let the line out yourself
+function newSpot(hook,drop){const s=SPOT;G={b:s.b,z:1,vz:0,line:1,fish:[],weeds:[],A:1,up:0,next:rnd(10,28)/clamp(s.sum,.2,1.2),nb:null,nbT:rnd(15,40),bend:0,pat:0,fight:null,note:'',noteT:0,mud:0,first:1,idle:0,drop:drop?1:0,spool:0,to:null,still:0};
+ if(s.w)for(let i=0;i<9;i++)G.weeds.push({z:s.b-rnd(.3,2.8),e:rnd(-6,3),x:rnd(-3,3)});
+ set.hook=clamp(hook??s.b-1.5,1,s.b);$('depth').max=s.b;G.z=G.line=Math.max(1,set.hook-6);if(drop)G.z=G.line=set.hook=G.A=0;if(drop){G.look=0;scout(1)}buf=null;U.zoom=U.target=0;U.fn='';ui()}
+// a longer fish returns a stronger, wider mark. An 8 in perch is a thin line, a 26 in walleye a fat red block
+const echoOf=(id,len)=>6+22*Math.log10(len/8)+({pike:1,burbot:-1.5}[id]||0);
+// how many feet off its holding depth each species will rise for a lure. Lake trout chase to the ice
+const CLIMB={perch:[1.5,5],walleye:[2.5,9],pike:[4,14],whitefish:[2,6],burbot:[.5,2.5],laker:[90,99]};
+function spawn(){const s=SPOT,ids=Object.keys(s.mix);if(!ids.length)return;let u=R()*s.sum,id=ids[0];for(const k of ids){id=k;if((u-=s.mix[k])<0)break}
+ const p=SP[id],q=R(),len=p.len[0]+(p.len[1]-p.len[0])*q*q*.9+R(),side=R()<.5?-1:1;let off=rnd(...p.off);
+ // lake trout cruise well up under the ice; in midwinter big perch sometimes suspend, and pike hang above bottom
+ if(id=='laker')off=s.b-(s.se==0?rnd(15,25):s.se==1?rnd(10,34):rnd(14,40));if(id=='perch'&&s.se==1&&s.b>20&&len>11&&R()<.25)off=s.b-rnd(6,9);if(id=='pike')off=Math.min(off,s.b*.5);off=clamp(off,.15,s.b-2);
+ G.fish.push({id,len,e:echoOf(id,len),climb:rnd(...CLIMB[id]),big:clamp((len-p.len[0])/(p.len[1]-p.len[0]),0,1),x:side*(s.b*.14+3),z:clamp(s.b-off,1.6,s.b-.15),home:off,vx:-side*rnd(.25,.6),vz:0,st:'cruise',int:rnd(.25,.45),mood:R()<.25?rnd(.15,.4):rnd(.55,1.1),age:0,side,pass:rnd(-1.5,1.5),bite:0});
+ G.first=0}
+// Only fish are felt: nibbles, bites and the fight. Jigging, buttons and dials stay still.
+// Android takes vibration patterns. iPhones only tick while a finger rests on a native switch, so there a
+// pattern becomes a run of ticks on whichever touch surface (grip, Reel, dials) is being held.
+const IOS=(/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1)&&'switch'in document.createElement('input');
+const HAP=!!navigator.vibrate||IOS,surf=[];let ticks=[];
+const buzz=p=>{if(!set.buzz)return;if(!IOS){try{navigator.vibrate?.(p)}catch{}return}
+ ticks.forEach(clearTimeout);ticks=[];let t=0;(Array.isArray(p)?p:[p]).forEach((d,i)=>{if(i%2==0)for(let k=0;k<Math.max(1,Math.round(d/45));k++)ticks.push(setTimeout(()=>surf.forEach(s=>s.trigger()),t+k*45));t+=d})};
+if(IOS)import('./haptics.js').then(h=>{for(const i of['pad','up','k-range','k-select'])surf.push(h.hapticDrag($(i)));}).catch(()=>{});
+
+const say=(t,s=4)=>{G.note=t;G.noteT=s};
+// fish holding under a fresh hole, so the dial can tell you if it is worth a line. Better spots hold more
+function scout(now){const q=clamp(SPOT.sum,0,1.3),n=now?(R()<q*.8?1:0)+(R()<q*.45?1:0):1;
+ for(let i=0;i<n;i++){spawn();const f=G.fish.at(-1);if(!f)return;f.x=now?rnd(-.09,.09)*G.b:f.side*G.b*.14;f.vx=-Math.sign(f.x||1)*rnd(.012,.03)*G.b/3}
+ G.next=rnd(18,40)/clamp(q,.12,1.2)}
+// letting out the first line: the lure sinks slowly enough to follow on the dial, and fish hold off until it is set
+function lower(dt){const old=G.z,v=clamp(G.b/10,1.5,7)*LURES[set.lure].fall/3;if(hold)holdT+=dt;
+ const go=hold||(G.to!=null?Math.sign(G.to-G.z):G.spool);if(go>0)G.z=Math.min(G.z+v*dt,G.to!=null&&!hold?G.to:G.b);else if(go<0)G.z=Math.max(G.z-4*dt,G.to!=null&&!hold?G.to:0);
+ if(G.to!=null&&Math.abs(G.z-G.to)<.01)G.to=null;G.vz=(G.z-old)/dt;G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));
+ if(G.z>=G.b&&old<G.b){G.spool=0;G.to=null;hold=0;G.mud=6;say('On the bottom. Reel up a foot or two so fish can find it.',5)}
+ // they drift through without caring about the lure until it is set
+ G.look+=dt;G.next-=dt;if(G.next<0){if(G.fish.length<2)scout();else G.next=5}for(const f of G.fish){f.x+=f.vx*dt;f.z=clamp(f.z+Math.sin(G.look*.7+f.len)*.05*dt,1.5,G.b-.12);if(Math.abs(f.x)>G.b*.15+1)f.gone=1}G.fish=G.fish.filter(f=>!f.gone);
+ G.line=set.hook=G.z;if(old!=G.z)hookUi();spoolUi();
+ G.still=go||G.z<2?0:G.still+dt;if(G.still>3){G.drop=0;set.hook=G.line=clamp(G.z,1,G.b);ui();save()}}
+const spoolUi=()=>{const t=G.drop&&(G.spool||G.to!=null)?'Stop':'Let out';if($('down').textContent!=t)$('down').textContent=t;$('down').classList.toggle('cue',!!G.drop&&!G.z&&rangeFt(G.b)>=G.b&&!tooLong()&&set.gain>=wantGain())};
+const tooLong=()=>rangeFt(G.b)>(set.met?RM.map(v=>v*M):RFT).find((v,i)=>i&&v>=G.b*1.05);
+// the lowest gain that shows this lure all the way to the bottom
+const wantGain=()=>clamp(Math.ceil((3-LURES[set.lure].echo-common(G.b,{...set,gain:0}))/1.76),2,16);
+/* ---------- the trip: ten minutes, five fish, no swapping ---------- */
+const TRIP=600,SLOTS=5,BONUS=25,LIM={walleye:2,pike:2,laker:1,whitefish:1,burbot:1,perch:SLOTS};
+// 10 points for the smallest of its kind up to 100 for the biggest, so every species is worth chasing
+const points=(id,len)=>{const[a,b]=SP[id].len;return Math.round(10+90*clamp((len-a)/(b-a),0,1))};
+const kinds=b=>new Set(b.map(c=>c.id)).size,score=b=>b.reduce((s,c)=>s+points(c.id,c.len),0)+BONUS*kinds(b);
+const inBkt=id=>trip.b.filter(c=>c.id==id).length,room=id=>trip.b.length<SLOTS&&inBkt(id)<LIM[id];
+const scoring=()=>!set.free&&trip&&!trip.done,mmss=t=>{t=Math.max(0,Math.ceil(t));return(t/60|0)+':'+String(t%60).padStart(2,'0')};
+function tick(dt){if(!scoring())return;const a=trip.t;trip.t=a-dt;if(Math.ceil(a)!=Math.ceil(trip.t)){chip();if(Math.ceil(trip.t)%10==0)save()}
+ for(const[s,m]of[[120,'Two minutes left on your trip.'],[30,'30 seconds left. A fish that is hooked when time runs out still counts.']])if(a>s&&trip.t<=s)say(m,5);
+ if(trip.t<=0&&!G.fight)finish()}
+function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES[set.lure];
+ // rod movement
+ const pt=PATS[set.pat];phase=(phase+dt*set.rate/60)%1;let w=0;
+ if(set.pat==1||set.pat==2)w=(1-Math.cos(phase*6.283))/2;else if(set.pat==3)w=phase<.12?phase/.12:phase<.3?1-(phase-.12)/.18:0;
+ snap=Math.max(0,snap-dt*3);G.pat=G.fight||G.drop?0:w*set.stroke/12+Math.sin(Math.min(1,snap)*3.14)*1.3;
+ if(G.drop){if(G.noteT>0)G.noteT-=dt;return lower(dt)}
+ if(hold&&!G.fight){holdT+=dt;if(holdT>.3){set.hook=clamp(set.hook+hold*dt*Math.min(8,1+holdT*2),1,G.b);ui()}}
+ if(G.noteT>0)G.noteT-=dt;
+ if(G.fight)return fight(dt);
+ G.line+=clamp(set.hook-G.line,-4*dt,Math.max(5,G.b/9)*dt);
+ const want=clamp(G.line-G.pat-man,.5,G.b-.04),old=G.z,fall=Math.max(lu.fall,G.line>set.hook-.5?0:Math.max(5,G.b/9));
+ G.z+=clamp(want-G.z,-14*dt,fall*dt);G.vz=(G.z-old)/dt;
+ G.A+=(Math.abs(G.vz)-G.A)*(1-Math.exp(-dt/1.4));G.up+=(-G.vz-G.up)*(1-Math.exp(-dt/1.8));
+ if(G.z>G.b-.08&&G.vz>.3)G.mud=6;G.mud=Math.max(0,G.mud-dt);
+ // other anglers' sonar
+ G.nbT-=dt;if(G.nb)G.nb.a+=dt*G.nb.v;if(G.nbT<0){if(G.nb){G.nb=null;G.nbT=rnd(40,90)}else{if(R()<p.nb)G.nb={k:1+(R()*5|0),a:0,v:rnd(60,140)};G.nbT=rnd(35,60)}}
+ G.next-=dt*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)/clamp(p.sum,.2,1.25)}
+ G.idle=G.fish.length?0:(G.idle||0)+dt;
+ let load=0;
+ for(const f of G.fish){const s=SP[f.id];f.age+=dt;const like=lu.like[f.id],dz=f.z-G.z,dist=Math.hypot(f.x,dz);let tz=G.b-f.home,sp=s.spd*.35;
+  if(f.st=='cruise'){f.x+=f.vx*dt;
+   const see=(4+Math.min(4,G.A*3)+(G.mud?3:0)+(f.id=='laker'?14:0)+(f.id=='crappie'?3:0));
+   if(dist<see&&Math.abs(f.x)<G.b*.1+2&&R()<dt*.7*like*f.mood){f.st='look';f.age=0}
+   if(Math.abs(f.x)>G.b*.14+5)f.gone=1}
+  else if(f.st=='look'){
+   const near=dist<2,ideal=near?s.near:s.call,q=Math.log((G.A+.05)/(ideal+.05))/.6,m=Math.exp(-q*q);
+   const top=G.b-f.home-(f.climb??6),lost=G.z<top-1,run=near&&f.id!='laker'&&f.id!='pike'&&G.up>1.5;
+   let di=m*.24*like*f.mood*(1.1-.35*(f.big||0))-.1;
+   if(!lost&&dist<4&&G.up>(f.id=='laker'?.8:.15)&&G.up<(f.id=='laker'?5:1))di+=.1;            // easing it up and away
+   if(lost)di-=.22;if(run)di-=.4;                                       // lure left its comfort zone, or was yanked away
+   if(dz<-.5)di-=.1;                                                    // hook hanging below the fish
+   if(near&&G.up<-.7)di-=.45;                                          // dropped on its head
+   if(near&&G.A>s.near*5+.6)di-=.2;
+   if(f.age>30)di-=.05+(f.age-30)*.008; // nothing studies a lure forever
+   if(!(f.nib>0)&&!f.bite)f.int=clamp(f.int+(near||f.int<.7?di:Math.min(di,0))*dt,0,1); // the last bit of interest is earned up close
+   const gap=dz<-.5&&f.int<.5?0:(1-f.int)*(f.int>.75?.6:3.2);tz=Math.min(Math.max(G.z+gap,f.id=='laker'?0:top),G.b-.15);sp=s.spd*(.35+f.int*.9);
+   f.x+=clamp(f.pass*.3*(1-f.int)-f.x,-.7*dt,.7*dt);
+   if(f.int<.04){f.st='leave';if(dist<5&&!G.noteT)say(lost?'It would not follow that high, and turned back down.':run?'You pulled away and it gave up the chase.':'It lost interest and left. Try a different cadence on the next one.')}
+   if(f.int>.85&&dist<.75&&!f.bite&&!(f.nib>0)&&!G.fish.some(o=>o.bite||o.nib>0)&&R()<dt*(Math.abs(G.vz)<.25?1.1:.4)){f.bite=0;f.nib=f.nib||rnd(.7,1.7);f.tick=0}
+   // light taps first, then the rod tip loads
+   if(f.nib>0){f.nib-=dt;tz=G.z;f.x*=.9;f.tick-=dt;if(f.tick<=0){f.tick=rnd(.22,.42);f.tap=.09;buzz([22,50,22]);tone(140,.03)}f.tap-=dt;if(f.tap>0)load=.2;
+    if(f.nib<=0){f.nib=0;f.bite=rnd(.9,1.6);buzz([110,40,160,40,200]);tone(85,.16)}}
+   if(f.bite){f.bite-=dt;tz=G.z;f.x*=.8;load=.35+.3*Math.sin(f.age*22);if(f.bite<=0){f.bite=0;f.int=R()<.35?.55:0;say('It let go. Fine if you meant to pass on it. Set sooner if you didn\'t.')}}}
+  else{f.x+=f.side*.8*dt;if(Math.abs(f.x)>G.b*.14+4)f.gone=1}
+  const oz=f.z;f.z=clamp(f.z+clamp(tz-f.z,-sp*dt,sp*1.2*dt),1.5,G.b-.12);f.vz=(f.z-oz)/dt}
+ G.fish=G.fish.filter(f=>!f.gone);G.bend+=(load-G.bend)*Math.min(1,dt*14)}
+function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
+ if(f){buzz(200);f.nib=0;G.fight={f,ten:.5,over:0,slack:0,run:0,runT:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
+ else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the rod tip to load up.':'Nothing there. Wait for a mark to slide up into your jig.')}}
+function fight(dt){const F=G.fight,f=F.f,s=SP[f.id],pow=s.pow*(.65+.5*f.len/s.len[1]);
+ F.runT-=dt;if(F.runT<0){F.run=F.run?0:1;F.runT=F.run?rnd(.7,1.8):rnd(1.2,3);if(F.run)tone(300,.25)}
+ F.bz=(F.bz||0)-dt;if(F.bz<0&&(F.run||F.ten>.78)){F.bz=.16;buzz(F.ten>.78?110:45)}
+ const reel=hold<0,to=(reel?.5:.16)+F.run*pow*(reel?.85:.35);F.ten+=(to-F.ten)*Math.min(1,dt*2);
+ const v=reel?-Math.max(2.4,G.b/9)*(1-F.run*pow*.9):F.run*pow*3+.15;f.z=clamp(f.z+v*dt,.5,G.b-.3);f.x=Math.sin(performance.now()/500)*.4*F.run;G.z=Math.max(.5,f.z-.1);
+ F.over=F.ten>.78?F.over+dt:0;F.slack=F.ten<.18?F.slack+dt:0;G.bend=F.ten;$('ten').style.left=clamp(F.ten,0,1)*100+'%';
+ if(F.over>1.3)end('The line snapped. Let off the reel when it runs.');else if(F.slack>3.5)end('Slack line, and it shook free. Keep some reel on it.');
+ else if(f.z<1.2){const lb=f.len**3/s.k,top=Math.max(0,...log.filter(l=>l.id==f.id).map(l=>l.len)),c={id:f.id,len:+f.len.toFixed(1),lb:+lb.toFixed(lb<1?2:1),at:SPOT.n};
+  buzz([60,60,60,60,220]);log.unshift(c);log=log.slice(0,200);LK.caught();save();drawLog();end('');$('cardh').textContent=c.len+' in '+s.n.toLowerCase();const sc=scoring(),ok=!sc||room(c.id);$('keep').disabled=!ok;$('keep').textContent=ok?'Keep it':'Limit reached';$('cards').hidden=!sc;
+  if(sc)$('cards').textContent=ok?`Worth ${points(c.id,c.len)} points${inBkt(c.id)?'':`, plus ${BONUS} for a new species`}. Bucket: ${trip.b.length} of ${SLOTS}.`:`You already kept your limit of ${LIM[c.id]} ${s.n.toLowerCase()}, so this one goes back.`;
+  $('cardp').textContent=`About ${c.lb} lb. ${top?c.len>top?'Your biggest yet.':`Your best is ${top} in.`:'Your first one.'}${ok&&SPOT.b>30&&F.from>30?' Fish pulled up from deeper than 30 ft rarely survive release, so the Anglers\' Guide says not to catch and release there.':''}`;
+  $('card').showModal();$('cardfish').hidden=!FL.portrait;FL.portrait?.(f.id,f.len,$('cardfish'))}}
+function end(t){G.fight=null;G.fish=[];hold=0;G.line=Math.min(set.hook,Math.max(1,G.z));G.next=rnd(12,24);G.bend=0;$('rig').classList.remove('fighting');grip();if(t)say(t,6)}
+
+const NARROW=()=>`Narrow beam sees fish tight to bottom, but only covers ${ds(across())} across. Press Beam to go wide again and find fish passing by.`;
+/* coach only talks about what the dial is showing */
+function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.fish.find(f=>f.bite),jl=LURES[set.lure].echo+common(G.z,set);
+ const LEAN=11,lv=f=>f.e+common(f.z,set)-beam(f.x,f.z,set),dz=dead(G.b,SPOT.sl,set.cone),buried=f=>f.z>G.b-dz-.05,turn=s=>performance.now()/1000%14<s,seen=G.fish.filter(f=>lv(f)>0&&f.z<Rg&&!buried(f)).sort((a,b)=>(b.st=='look')-(a.st=='look')||lv(b)-lv(a)),f=seen[0];
+ if(G.fight){t=G.fight.run?'It is running. Let off.':'Hold Reel and bring it up.';hot=G.fight.run}
+ else if(bite&&set.hint){t='Rod tip is loading. Set the hook!';hot=1}
+ else if(set.hint&&G.fish.some(f=>f.nib>0)){t='Nibble. Wait for the tip to load up.';hot=1}
+ else if(G.noteT>0&&G.note)t=G.note;
+ else if(!set.hint)t='Coach is off. Read the dial and watch the rod tip.';
+ else if(G.drop&&Rg>=G.b&&tooLong())t='The range is too long, so everything is squeezed at the top. Turn the Range dial down until the bottom sits near the end.';
+ else if(G.drop&&Rg>=G.b&&set.gain<wantGain()&&(!G.z||jl<4))t=`Gain is too low to show your lure${G.z?' at this depth':' down there'}. Press Gain, then turn Select up to about ${wantGain()}.`;
+ else if(G.drop&&Rg>=G.b&&!G.z){if(f)G.saw=1;t=f?`${seen.length>1?'Marks':'A mark'} at ${ds(f.z)}${G.b-f.z<4?', near bottom':''}. Fish are here. Tap Let out to drop your lure.`:G.look>8&&set.cone&&!G.nar?`Nothing showing yet. Fish within ${ds(dz,1)} of bottom are hidden inside the bottom mark on the wide beam. Press Beam to switch to the narrow one and check.`:G.look>8&&!set.cone&&turn(7)?NARROW():G.look<20?'Look for marks above the bottom. Fish show as a separate line. Tap Let out when you want to drop.':G.saw?'That fish moved off. Drop your lure to call it back, or drill somewhere else.':'No fish under this hole. Tap the lake name up top and drill a new one, or drop your lure and wait.'}
+ else if(G.drop&&Rg>=G.b&&(G.spool||hold>0||G.to!=null))t=G.z<4?'Sinking. It will show once it drops out of the red surface clutter.':G.b-G.z<4?'Almost there. Tap Stop a foot or two off the bottom.':`That moving line is your lure, at ${ds(G.z)}. Bottom is ${ds(G.b)}.`;
+ else if(G.drop&&Rg>=G.b)t=`Stopped at ${ds(G.z,1)}. Tap Let out to keep going, or leave it there to start fishing.`;
+ else if(G.drop&&Rg<G.b)t=`You drilled in ${ds(G.b)} of water, but the dial only reads to ${ds(Rg)}. Turn the Range dial up until the bottom shows.`;
+ else if(Rg<G.b)t='No bottom on the dial. Turn the Range dial up until you see a thick red band.';
+ else if(G.nb&&set.ir<G.nb.k)t='Marks sweeping around the dial are another angler\'s sonar. Press Noise, then turn Select up until they clear.';
+ else if(jl<=0)t='Your jig isn\'t showing. Press Gain, then turn Select up until you see a thin line that moves when you jig.';
+ else if(G.z>G.b-dz-.05)t=`Your lure is lost in the bottom mark. Reel up about ${ds(Math.max(.5,G.z-G.b+dz+.4),1)} until it shows as its own line.`;
+ else if(set.gain*1.04-14>1.5)t='The dial is full of speckle. Turn the gain down until only the jig, fish and bottom remain.';
+ else if(f){const d=ds(f.z),gap=f.z-G.z;
+  if(f.st=='leave')t=`The mark at ${d} is fading and sliding away.`;
+  else if(f.st=='cruise')t=lv(f)<8?`Thin, weak mark near ${d}. A small fish, or one at the edge of the cone.`:lv(f)>17?`Thick red mark at ${d}. That is a good fish. Work the jig to call it over.`:`Solid mark at ${d}, moving through. Work the jig to call it over.`;
+  else if(gap<-.5)t='The fish is above your hook. Reel up past it.';
+  else if(gap<3&&f.id=='laker')t=G.A<3?'Lake trout chase. Speed up with long strokes, or reel it away.':'It is chasing. Keep that lure moving.';
+  else if(gap<3.5&&lv(f)<LEAN&&Math.floor(performance.now()/5000)%2)t='Thin mark, so likely a small fish. To pass on it, reel up fast or just don\'t set the hook.';
+  else if(gap<1)t=G.A>SP[f.id].near*3+.3?'It is right under the jig. Calm the cadence down.':f.int>.6?'Nose to the jig. Ease it up a few inches, then hold.':'It is looking. Barely move the jig, or lift it slowly away.';
+  else if(f.vz<-.06)t=`A mark is climbing off the bottom, now at ${d}. Keep doing that.`;
+  else t=f.int<.2?`The mark at ${d} is losing interest. Change the cadence.`:`A fish at ${d} is watching from ${ds(gap)} below.`}
+ else if(G.fish.some(f=>buried(f)&&lv(f)>0)&&!set.cone)t='The bottom mark can still hide a fish lying flat on it. Jig to lift it off the bottom.';
+ else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom blend into the bottom mark here${SPOT.sl>5?', because it slopes':G.b>35?', because it is deep':''}. Press Beam for the narrow cone to split them apart.`;
+ else if(!set.cone&&turn(6))t=NARROW();
+ else t=G.idle>110?'No marks for a while. Open the lake map and drill somewhere else.':'Only your jig and the bottom. Jig harder to call fish in.';
+ cue(t);if(!open)t=t.replace(/\. (Press|Turn) (Gain|Noise|Beam|the Range|the gain)/,(m,a,b)=>`. Tap the flasher, then ${a.toLowerCase()} ${b}`).replace(', then turn Select',' and turn Select');
+ if($('msg').textContent!==t)$('msg').textContent=t;$('coach').className=hot?'hot':''}
+
+// light up the control the tip is talking about
+function cue(t){const on=/Press Beam/.test(t)?'key-beam':/Press Noise/.test(t)?U.fn=='noise'?'select-up':'key-noise':/Press Gain/.test(t)?U.fn=='gain'?'select-up':'key-gain':/gain down/.test(t)?U.fn=='gain'?'select-dn':'key-gain':/Range dial up/.test(t)?'range-up':/Range dial down/.test(t)?'range-dn':'';
+ for(const k of['key-beam','key-noise','key-gain','select-up','select-dn','range-up','range-dn'])$(k).classList.toggle('tip',k==on)}
+/* ---------- controls ---------- */
+// the two dials: Range has five stops, Select turns freely and works on whichever key is active
+const wake=()=>{U.fnT=9;buf=null;ui()};
+const DIAL={range(d){set.range=clamp(set.range+d,0,4);buf=null;ui();save()},
+ select(d){U.spin+=d;const f=U.fn||(U.fn=U.zoom?'zoom':U.target?'target':'gain'),Rg=rangeFt(G.b);
+  if(f=='gain')set.gain=clamp(set.gain+d,1,25);if(f=='noise')set.ir=clamp(set.ir+d,0,10);
+  if(f=='zoom')U.zt=clamp(U.zt+d*zoomFt(Rg)/10,0,Rg-zoomFt(Rg));if(f=='target')U.tz=clamp(U.tz+d*Rg/160,0,Rg);wake();save()}};
+const done=()=>{U.fn='';buf=null;ui()};
+const KEYS={zoom(){U.zoom=!U.zoom;U.fn=U.zoom?'zoom':'';const z=zoomFt(rangeFt(G.b));U.zt=Math.max(0,G.b-z*.85);wake()},gain(){U.fn=U.fn=='gain'?'':'gain';wake()},noise(){U.fn=U.fn=='noise'?'':'noise';wake()},
+ beam(){set.cone=1-set.cone;wake();save()},target(){U.target=!U.target;U.fn=U.target?'target':'';U.tz=G.z;wake()},color(){set.pal=(set.pal+1)%3;wake();save();strips()}};
+const HOLD={gain(){set.lite=1-set.lite;wake();save()},noise(){set.met=1-set.met;U.zoom=U.target=0;U.fn='';wake();save()},beam(){U.volt=4;buf=null}};
+$('hits').innerHTML=`<div class="hit" id="k-range" role="slider" tabindex="0" aria-label="Power and range dial"></div><div class="hit" id="k-select" role="slider" tabindex="0" aria-label="Selection dial"></div>`+Object.keys(KEYS).map(k=>`<div class="hit key" id="h-${k}"></div>`).join('');
+for(const k of['range','select']){const e=$('k-'+k),go=DIAL[k];let y0=null,n=0,mv=0;
+ $(k+'-dn').onclick=()=>go(-1);$(k+'-up').onclick=()=>go(1);
+ e.onpointerdown=v=>{if(v.pointerType=='mouse')e.setPointerCapture(v.pointerId);y0=v.clientY-v.clientX;n=0;mv=0};
+ e.onpointermove=v=>{if(y0==null)return;const t=Math.round((y0-(v.clientY-v.clientX))/(k=='range'?24:11));if(t!=n){go(t-n);n=t;mv=1}};
+ e.onpointerup=e.onpointercancel=()=>{if(y0!=null&&!mv&&k=='select')done();y0=null};
+ e.onkeydown=v=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[v.key];if(d){v.preventDefault();go(d)}if(v.key=='Enter')done()};
+ e.addEventListener('wheel',v=>{v.preventDefault();go(v.deltaY<0?1:-1)},{passive:false})}
+$('select-ok').onclick=done;
+for(const k in KEYS)for(const e of[$('key-'+k),$('h-'+k)]){let t=0,held=0;const off=()=>{clearTimeout(t);FL.press=''};
+ e.onpointerdown=()=>{held=0;FL.press=k;clearTimeout(t);if(HOLD[k])t=setTimeout(()=>{held=1;HOLD[k]()},650)};e.onpointerup=e.onpointerleave=e.onpointercancel=off;e.oncontextmenu=v=>v.preventDefault();
+ e.onclick=()=>{if(!held)KEYS[k]();held=0}}
+const cyc=id=>$(id).onclick=()=>{set[id]=1-set[id];ui();save();if(id=='snd')hum();if(id=='buzz')buzz([40,60,120])};['snd','hint','buzz'].forEach(cyc);$('night').onclick=()=>{set.time=set.time==2?0:2;set.night=set.time==2?1:0;SPOT=LK.current();ui();save()};
+if(!HAP)$('buzz').disabled=true;
+/* tilt to jig: raising the top of the phone lifts the rod tip, a quick upward snap sets the hook */
+{let on=0,zero=null,seen=0,lastA=null,lastT=0,perm=null,cool=0;const b=$('tilt'),lbl=t=>b.querySelector('small').textContent=t;
+ const ask=()=>window.claude?.use?window.claude.use('permissions').then(p=>perm=p).catch(()=>null):Promise.resolve(null);ask();
+ const angle=e=>{const s=screen.orientation?.angle??window.orientation??0;return s==90?-e.gamma:s==270||s==-90?e.gamma:e.beta};
+ const hit=()=>{const n=performance.now();if(n<cool)return;if(G.fish.some(f=>f.bite||f.nib>0)){cool=n+900;strike()}};
+ const ori=e=>{if(e.beta==null)return;seen=1;const a=angle(e),n=performance.now();if(zero==null)zero=a;let d=a-zero;if(d>180)d-=360;if(d<-180)d+=360;const dt=(n-lastT)/1000;
+  if(lastA!=null&&dt>.004&&dt<.2){if((a-lastA)/dt>230)hit();zero+=d*Math.min(1,dt/10)}lastA=a;lastT=n;if(on&&!G.fight)man=clamp(d/14,-1,2.5)};
+ const mot=e=>{const a=e.acceleration;if(!a||a.x==null)return;seen=1;if(Math.hypot(a.x,a.y,a.z)>17)hit()};
+ const stop=t=>{on=tilt=0;man=0;removeEventListener('deviceorientation',ori);removeEventListener('devicemotion',mot);b.setAttribute('aria-pressed',false);lbl(t);grip()};
+ FL.tilt={ori,mot};
+ b.onclick=async()=>{if(on)return stop('Off');lbl('Starting');
+  try{ // iPhones need this called straight from the tap
+   const q=[self.DeviceMotionEvent,self.DeviceOrientationEvent].filter(c=>c?.requestPermission).map(c=>c.requestPermission());
+   let ok=q.length?(await Promise.allSettled(q)).every(v=>v.value=='granted'):true;
+   if(perm?.request){const st=await Promise.resolve(perm.state?.('motion')).catch(()=>'');if(st!='granted'&&st!='unavailable'){lbl('Tap again');await perm.request(['motion'])}}
+   if(!ok&&q.length&&!perm){stop('Blocked');return say('Motion access was refused. Open this page in your phone\'s browser and allow it.',7)}
+  }catch{}
+  on=tilt=1;zero=lastA=null;seen=0;addEventListener('deviceorientation',ori);addEventListener('devicemotion',mot);b.setAttribute('aria-pressed',true);lbl('On');grip();
+  setTimeout(()=>{if(on&&!seen){stop('Not here');say('No motion signal here. It works when you open this page in your phone\'s web browser, not inside the Claude app.',8)}},1500)}}
+$('cam').onclick=()=>{cam=1-cam;$('cam').setAttribute('aria-pressed',!!cam);lay()};
+// controls stay out of the way until the flasher (or the hook depth) is tapped
+let open=0;const rig=$('rig');
+const tab=i=>{$('panel').dataset.tab=i;for(const q of[0,1,2])$('tab'+q).setAttribute('aria-pressed',q==i);$('panel').scrollTop=0;lay()};
+const sheet=(o,i)=>{open=o;if(i!=null)tab(i);rig.classList.toggle('open',!!o);$('tapu').setAttribute('aria-expanded',!!o);if(o&&!set.tip){set.tip=1;save()}rig.classList.toggle('tipped',!!set.tip);lay()};
+// the part of the screen the interface leaves free: scene.js frames the flasher and the hole inside it
+function lay(){const H=rig.clientHeight,dk=rig.querySelector('.act').offsetHeight,pn=$('panel'),side=pn.offsetWidth<rig.clientWidth*.7;rig.style.setProperty('--dock',dk+'px');
+ FL.pad={t:$('coach').offsetTop+(H>520?56:34),b:open&&!side?dk+pn.offsetHeight:dk+4,r:open&&side?pn.offsetWidth:0,near:open&&!side?1:0,dock:dk}}
+new ResizeObserver(lay).observe(rig);new ResizeObserver(lay).observe($('panel'));
+$('tapu').onclick=()=>sheet(open?0:1,0);$('hookb').onclick=()=>sheet(1,1);$('pclose').onclick=()=>{sheet(0);$('tapu').focus({preventScroll:true})};for(const q of[0,1,2])$('tab'+q).onclick=()=>tab(q);tab(0);
+$('guideb').onclick=()=>$('guide').showModal();$('gclose').onclick=()=>$('guide').close();
+addEventListener('keydown',e=>{if(e.key=='Escape'&&open&&!document.querySelector('dialog[open]'))sheet(0)});
+const opts=(id,a)=>$(id).innerHTML=a.map((o,i)=>`<option value="${i}">${o.n}</option>`).join('');opts('lure',LURES);
+// a new hole, or new season or time at the same one
+const drill=()=>{FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;set.range=1;set.gain=1;set.tip=0;U.spin=-10;newSpot(0,1);sheet(0);grip();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
+LK.init(set,holes,{save:()=>save(),drill,cond(){SPOT=LK.current();set.night=set.time==2?1:0;ui();save()}});$('spot').onclick=()=>LK.open();
+$('lure').onchange=e=>{set.lure=+e.target.value;save()};
+$('pats').innerHTML=PATS.map((p,i)=>`<button id="pat${i}">${p.n}</button>`).join('');
+PATS.forEach((p,i)=>$('pat'+i).onclick=()=>{set.pat=i;set.stroke=p.s;set.rate=p.r;ui();save()});
+$('depth').oninput=e=>{if(G.drop){G.to=+e.target.value;G.spool=0;return}set.hook=+e.target.value;ui()};$('depth').onchange=save;
+for(const k of['stroke','rate'])$(k).oninput=e=>{set[k]=+e.target.value;ui();save()};
+// first drop: tap Let out to open the spool, tap again to stop it, or hold to pay line out by hand
+function press(d){if(hold===d)return;if(G.drop){const run=G.spool||G.to!=null;G.spool=0;G.to=null;if(d>0&&run)return spoolUi()}hold=d;holdT=0;if(G.drop)return;if(!G.fight){set.hook=clamp(set.hook+d*.25,1,G.b);ui()}}
+const rel=()=>{if(hold){if(G.drop&&hold>0&&holdT<.3)G.spool=1;hold=0;save()}};
+for(const[i,d]of[['up',-1],['down',1]]){const b=$(i);b.onpointerdown=e=>{if(e.pointerType=='mouse')b.setPointerCapture(e.pointerId);press(d)};b.onpointerup=b.onpointercancel=b.onlostpointercapture=rel;b.oncontextmenu=e=>e.preventDefault();
+ b.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();if(!e.repeat)press(d)}};b.onkeyup=rel;b.onblur=rel}
+$('set').onpointerdown=e=>{e.preventDefault();strike()};$('set').onclick=e=>{if(!e.detail)strike()};
+// the grip: slide to jig, flick up to set the hook, hold to reel once a fish is on
+let tilt=0;
+function grip(){const t=G?.fight?['Hold to reel','Let go when it runs']:tilt?['Keep your thumb here','Tip the phone to jig, snap it up to set']:['Rod grip','Slide to jig, flick up to set'];$('gript').textContent=t[0];$('gripd').textContent=t[1]}
+{const p=$('pad');let y=null,h=[];
+ p.onpointerdown=e=>{y=e.clientY;h=[[e.timeStamp,y]];if(e.pointerType=='mouse')p.setPointerCapture(e.pointerId);p.classList.add('on');if(G.fight)press(-1)};
+ p.onpointermove=e=>{if(y==null||G.fight)return;h.push([e.timeStamp,e.clientY]);while(h.length>2&&e.timeStamp-h[0][0]>110)h.shift();
+  const up=h[0][1]-e.clientY,dt=(e.timeStamp-h[0][0])/1000;if(!tilt)man=clamp((y-e.clientY)/45,-1,2.5);
+  if(up>32&&up/Math.max(dt,.016)>340&&G.fish.some(f=>f.bite||f.nib>0)){strike();if(G.fight)press(-1)}};
+ p.onpointerup=p.onpointercancel=()=>{if(y==null)return;y=null;if(!tilt)man=0;rel();p.classList.remove('on')};p.oncontextmenu=e=>e.preventDefault()}
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||splash||e.target.tagName=='SELECT'||document.querySelector('dialog[open]'))return;const k=e.key.toLowerCase();if(e.repeat)return;if(k=='w')press(-1);if(k=='s')press(1);if(k=='j')snap=1;if(k=='f')strike()});
+addEventListener('keyup',e=>{if('ws'.includes(e.key.toLowerCase()))rel()});addEventListener('blur',rel);
+// only a fish you keep ends up on the snow; Escape counts as letting it go
+let kept=0;$('letgo').onclick=()=>$('card').close();$('keep').onclick=()=>{kept=1;$('card').close()};
+$('card').addEventListener('close',()=>{const c=log[0];if(kept)FL.keepFish?.();const add=kept&&c&&scoring()&&room(c.id);if(add)trip.b.push({id:c.id,len:c.len,lb:c.lb});if(c){c.kept=kept;save();drawLog()}say(add?`In the bucket: ${trip.b.length} of ${SLOTS}, ${score(trip.b)} points. Your lure is on its way back down.`:kept?'Kept. Your lure is on its way back down.':'Released. Your lure is on its way back down.',4);kept=0;chip();if(scoring()&&(trip.b.length>=SLOTS||trip.t<=0))finish()});
+// the bucket: a look inside during the trip, the score at the end of it
+const row=(a,b,cl)=>{const l=document.createElement('li'),x=document.createElement('span'),y=document.createElement('b');x.textContent=a;y.textContent=b;if(cl)l.className=cl;l.append(x,y);return l};
+function chip(){const on=scoring();$('bktb').hidden=!on&&!set.free;if(set.free){$('bktn').textContent='Free fishing';$('bktt').textContent=trip?'Resume trip':'Start a trip';$('bktb').classList.remove('low')}else if(on){$('bktn').textContent=`Bucket ${trip.b.length} of ${SLOTS}`;$('bktt').textContent=mmss(trip.t)+' left';$('bktb').classList.toggle('low',trip.t<=60)}}
+function bucket(){const d=trip.done,b=trip.b,u=$('bktl'),n=score(b);u.textContent='';for(const c of b)u.append(row(`${SP[c.id].n}, ${c.len} in`,points(c.id,c.len)));for(let i=b.length;i<SLOTS;i++)u.append(row('Empty','','none'));if(b.length)u.append(row(`${kinds(b)} ${kinds(b)>1?'different species':'species'}`,'+'+BONUS*kinds(b),'sum'));
+ $('bkth').textContent=!d?'Your bucket':b.length>=SLOTS?'Bucket full':trip.t<=0?'Time is up':'Trip over';$('bkts').textContent=n+(n==1?' point':' points');
+ const was=d?trip.was:best;$('bktm').textContent=d?!n?'No fish kept this time.':n>was?was?`New high score! You beat ${was}.`:'That is your first high score. Try to beat it.':n==was?'You matched your high score.':`High score: ${was}. You were ${was-n} short.`:`${mmss(trip.t)} left. ${best?`High score to beat: ${best}.`:'No high score yet.'} Fish in the bucket stay in the bucket.`;
+ $('bktm').classList.toggle('win',!!d&&n>was);$('bkta').textContent=d?'New trip':'Keep fishing';$('bktz').textContent=d?'Free fishing':'End trip now';$('bktz').dataset.sure='';if(!$('bkt').open)$('bkt').showModal()}
+function finish(){if(trip.done)return;const n=score(trip.b);trip.done=1;trip.was=best;best=Math.max(best,n);hold=0;save();chip();title();bucket()}
+const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0}},fresh=()=>{FL.clearIce?.();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
+$('bktb').onclick=()=>{if(!set.free)return bucket();if(G.fight)return;set.free=0;if(!trip)newTrip();fresh()};$('bkt').addEventListener('cancel',e=>{if(trip.done)e.preventDefault()});
+$('bkta').onclick=()=>{$('bkt').close();if(trip.done){newTrip();fresh()}};
+$('bktz').onclick=e=>{if(trip.done){$('bkt').close();set.free=1;trip=null;title();fresh()}else if(e.target.dataset.sure){finish()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to end'}};
+// what the title screen offers: a new trip, or the one left unfinished
+function title(){const on=trip&&!trip.done;$('play').textContent=on?`Resume trip, ${mmss(trip.t)} left`:'Start fishing';$('hs').textContent=best?`High score ${best}`:'';$('hs').hidden=!best}
+{const T=$('hlim'),cell=(r,t,h)=>{const c=document.createElement(h?'th':'td');c.textContent=t;r.append(c)},WHERE={perch:'Prairie, valley',walleye:'All lakes',pike:'All lakes',laker:'Northern',whitefish:'Deeper lakes',burbot:'Deeper lakes, best at night'};
+ for(const id of['walleye','pike','perch','laker','whitefish','burbot']){const r=T.insertRow(),[a,b]=SP[id].len;cell(r,SP[id].n,1);cell(r,id=='perch'?'Any':LIM[id]);cell(r,a+' in');cell(r,b+' in');cell(r,WHERE[id])}
+ const ex=[['walleye',24],['walleye',18],['perch',12],['perch',9],['pike',30]].map(([id,len])=>({id,len})),u=$('hex');for(const c of ex)u.append(row(`${SP[c.id].n}, ${c.len} in`,points(c.id,c.len)));u.append(row(`${kinds(ex)} different species`,'+'+BONUS*kinds(ex)),row('Bucket score',score(ex),'sum'))}
+function hookUi(){if(G.to==null)$('depth').value=set.hook;const off=G.b-set.hook;$('hookv').textContent=$('depthv').textContent=G.drop&&!G.z?'Out of the water':`${ds(set.hook,1)}, ${off<.05?'on bottom':cv(off).toFixed(1)+' up'}`}
+function ui(){const sm=(i,t,on)=>{$('key-'+i).querySelector('small').textContent=t;$('key-'+i).setAttribute('aria-pressed',!!on)};
+ $('v-range').textContent=RX[set.range]+', '+(+cv(rangeFt(G.b)).toFixed(0))+un();$('v-select').textContent={gain:'Gain '+set.gain,noise:'Noise '+set.ir,zoom:'Move zoom',target:'Move target','':'Pick a key'}[U.fn];
+ $('k-range').setAttribute('aria-valuetext',$('v-range').textContent);$('k-select').setAttribute('aria-valuetext',$('v-select').textContent);for(const q of['range','select'])$('k-'+q).setAttribute('aria-valuenow',q=='range'?set.range:0);
+ sm('zoom',U.zoom?'On':'Off',U.zoom);sm('gain',set.gain,U.fn=='gain');sm('noise',set.ir||'Off',U.fn=='noise');sm('beam',BEAMS[set.cone][0]);sm('target',U.target?'On':'Off',U.target);sm('color','Palette '+PALS[set.pal][0]);
+ for(const q of['night','snd','buzz']){$(q).setAttribute('aria-pressed',!!set[q]);$(q).querySelector('small').textContent=$(q).disabled?'None here':set[q]?'On':'Off'}$('hint').querySelector('small').textContent=set.hint?'On':'Off';
+ $('hint').setAttribute('aria-pressed',!!set.hint);$('spot').textContent=SPOT.n;$('lure').value=set.lure;
+ hookUi();spoolUi();
+ $('stroke').value=set.stroke;$('rate').value=set.rate;$('strokev').textContent=set.stroke+' in';$('ratev').textContent=set.rate+' / min';$('stroke').disabled=$('rate').disabled=!set.pat;
+ PATS.forEach((p,i)=>$('pat'+i).setAttribute('aria-pressed',set.pat==i))}
+function drawLog(){const u=$('log');u.textContent='';if(!log.length){const l=document.createElement('li');l.textContent='No fish yet. Landed fish are listed here.';u.append(l)}
+ for(const c of log.slice(0,10)){const l=document.createElement('li'),b=document.createElement('b'),s=document.createElement('span');b.textContent=SP[c.id]?.n||'Fish';s.textContent=`${c.len} in, ${c.lb} lb${c.at?', '+c.at:''}${c.kept==null?'':c.kept?', kept':', released'}`;l.append(b,s);u.append(l)}}
+function save(){try{localStorage.setItem('flasher-v2',JSON.stringify({set,log,holes,trip,best}))}catch{}}
+let ac,mo;function hum(){try{ac??=new AudioContext();if(set.snd&&!mo){mo=ac.createOscillator();const f=ac.createBiquadFilter(),g=ac.createGain();mo.type='sawtooth';mo.frequency.value=62;f.type='lowpass';f.frequency.value=240;g.gain.value=.05;mo.connect(f).connect(g).connect(ac.destination);mo.start()}else if(!set.snd&&mo){mo.stop();mo=null}}catch{}}
+function tone(fr,d){if(!set.snd||!ac)return;const o=ac.createOscillator(),g=ac.createGain();o.type='square';o.frequency.value=fr;g.gain.value=.04;o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}
+
+/* example strips use the same sonar model as the dial, laid out flat: surface left, bottom right */
+const EX=[
+ ['Your jig over a clean bottom','Surface clutter on the left, one thin line for the jig, thick red bottom on the right. Set gain so the jig just shows.',{jig:19,fish:[]},{}],
+ ['A fish at the edge of the cone','A thin weak mark. It looks a little deeper than it is, because the sound travels at an angle.',{jig:19,fish:[{x:2.5,z:24.6,e:15}]},{}],
+ ['A fish coming up under your jig','The mark thickens and turns red as it centers, then closes the gap. Slow down, or lift the jig away from it.',{jig:19,fish:[{x:.2,z:21,e:14}]},{}],
+ ['Small fish and big fish','The thin mark is a 7 in perch, the fat red one a 26 in walleye. Width tells you size only when the fish is centered under you. A big fish off to the side looks thin too.',{jig:14,fish:[{x:.1,z:19,len:7,e:echoOf('perch',7)},{x:.1,z:24.5,len:26,e:echoOf('walleye',26)}]},{}],
+ ['Too much gain','Speckle everywhere, a fat jig and a swollen bottom that can hide fish sitting tight to it.',{jig:19,fish:[{x:.2,z:27.2,e:14}]},{gain:21}],
+ ['Wide beam, fish tight to bottom','There is a walleye here, but the wide cone buries it in the bottom mark. Deep water and slopes make this worse.',{jig:19,sl:9,fish:[{x:.1,z:26.85,e:12}]},{}],
+ ['Narrow beam, same fish','Press Beam and the walleye splits away from the bottom. The narrow cone covers less water, so switch back to wide to find roaming fish.',{jig:19,sl:9,fish:[{x:.1,z:26.85,e:12}]},{cone:0}]];
+$('reads').innerHTML=EX.map((e,i)=>`<div><h3>${e[0]}</h3><canvas id="ex${i}" role="img" aria-label="${e[0]}"></canvas><p>${e[1]}</p></div>`).join('');
+function strips(){if(!$('reads').clientWidth)return;EX.forEach((e,i)=>{const[x,w,h]=fit($('ex'+i)),n=300,s={gain:9,cone:1,ir:0,pal:set.pal,...e[3]},v=scan({b:28,sl:e[2].sl,jig:{z:e[2].jig,e:2},fish:e[2].fish},s,n,i=>i/n*34,34/n);x.clearRect(0,0,w,h);for(let j=0;j<n;j++){const c=colour(v[j],s);if(c){x.fillStyle=c;x.fillRect(j/n*w,0,w/n+.6,h)}}const q=x.createLinearGradient(0,0,0,h);q.addColorStop(0,'#050607');q.addColorStop(.22,'#05060700');q.addColorStop(.78,'#05060700');q.addColorStop(1,'#050607');x.fillStyle=q;x.fillRect(0,0,w,h)})}
+const ro=new ResizeObserver(strips);ro.observe($('reads'));
+
+function frame(t){const dt=Math.min(.05,(t-last)/1000||.016);last=t;if(!splash&&!document.querySelector('dialog[open]'))step(dt);if(U.fnT>0&&(U.fnT-=dt)<=0)done();if(U.volt>0&&(U.volt-=dt)<=0)buf=null;if(FL.draw)FL.draw(t,dt);else{const[x,w]=fit($('dial'));drawDial(x,x.canvas.width,t)}if(t-fl>300){fl=t;coach()}requestAnimationFrame(frame)}
+// title screen: the game waits underneath until it is tapped away
+let splash=1,onplay;rig.inert=true;
+const go=free=>{if(!splash)return;splash=0;set.free=free?1:0;if(!free&&!trip)newTrip();chip();rig.inert=false;$('splash').classList.add('gone');onplay?.()};
+$('play').onclick=()=>go();$('freeb').onclick=()=>go(1);const how=()=>{$('hplay').parentNode.hidden=!splash;$('how').showModal();$('how').querySelector('.hbody').scrollTop=0};
+$('howb').onclick=$('ghow').onclick=how;$('hclose').onclick=()=>$('how').close();$('hplay').onclick=()=>{$('how').close();go()};
+function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))||{log:JSON.parse(localStorage.getItem('flasher-v1'))?.log}}catch{}if(s.set&&!('lite'in s.set))s.set.pal=0; // open on the palette most people know the unit by
+ const o=d?.set?.gain&&'lite'in d.set?d:{...s,log:s.log||d?.log};
+ for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
+ if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0}}title();
+ if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);set.snd=0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',3],['pat',3]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=3;newSpot(0,1);sheet(0);drawLog();requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+const H=window.claude?.hot;H?.snapshot?.(()=>({set,log,holes,trip,best}));H?.ready?H.ready(start):start(H?.data);
+}
