@@ -61,6 +61,7 @@ const colour=(v,s=set)=>{if(v<=0)return null;const p=PALS[s.pal][1];return p[Mat
 
 function fit(c){const r=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*r)||c.height!==Math.round(h*r)){c.width=Math.round(w*r);c.height=Math.round(h*r)}const x=c.getContext('2d');x.setTransform(r,0,0,r,0,0);return[x,w,h]}
 const N=525,NA=N;
+const weedy=()=>G.weeds.filter(w=>w.e+common(w.z,set)>0).length>2;
 function dialMap(){const Rg=rangeFt(G.b),h=N/2|0,zs=zoomFt(Rg);U.zt=clamp(U.zt,0,Rg-zs);
  return U.zoom?{Rg,h,zs,seg:Rg/(h-8),at:i=>i>h+3&&i<N-4?(i-h-4)/(h-8)*Rg:null}:{Rg,seg:Rg/NA,at:i=>i/NA*Rg}}
 // LCD digits, drawn as segments. (x,y) is the center, h the height
@@ -82,13 +83,14 @@ function ringArt(w,r0,lw){const c=w/2,mk=()=>{const e=document.createElement('ca
  g=x.createRadialGradient(c,c+w*.012,b-lw*.45,c,c,b+w*.004);g.addColorStop(0,'#0000');g.addColorStop(.7,'#0000003a');g.addColorStop(1,'#000000d0');ring(r0,lw,g);
  g=x.createRadialGradient(c,c,a,c,c,a+lw*.22);g.addColorStop(0,'#000000a0');g.addColorStop(1,'#0000');ring(a+lw*.11,lw*.22,g);ring(b-w*.002,w*.0016,'#ffffff30',.6,2.5)}
 // paints the dial on a square context of size w; false when nothing new was scanned
-function drawDial(x,w,t){
+function drawDial(x,w,t,still){
  const c=w/2,ro=w/2,m=dialMap();
+ if(!still||!buf){
  if(buf&&t-bufT<=(calm?160:45))return false;
  bufT=t;const E={b:G.b,sl:SPOT.sl,jig:G.z>.4?{z:G.z,e:LURES[set.lure].echo}:null,fish:G.fish,weeds:G.weeds,inter:[]};
  if(G.nb&&set.ir<G.nb.k)for(let k=0;k<4;k++)E.inter.push((G.nb.a+k*131+k*k*17)%N);
  buf=scan(E,set,N,m.at,m.seg);if(off())buf.fill(-99);
- if(U.zoom&&!off())buf.set(scan(E,set,m.h-6,i=>U.zt+i/(m.h-6)*m.zs,m.zs/m.h),3); // zoomed water on the right half
+ if(U.zoom&&!off())buf.set(scan(E,set,m.h-6,i=>U.zt+i/(m.h-6)*m.zs,m.zs/m.h),3)} // zoomed water on the right half
  x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation='source-over';x.globalAlpha=1;
  const r0=ro*.88,lw=ro*.212,sum=[0,0,0];if(art.w!=w)ringArt(w,r0,lw);x.drawImage(art.base,0,0);
  // lit marks: brighter through the middle of the LED strip, softer at its ends
@@ -149,7 +151,7 @@ function faceArt(x,w,m,val){if(off())m={...m,off:1};const c=w/2,ro=w/2;let g;
 
 /* ---------- game ---------- */
 // drop: the lure starts in your hand and you let the line out yourself
-function newSpot(hook,drop){const s=SPOT;G={b:s.b,z:1,vz:0,line:1,fish:[],weeds:[],A:1,up:0,next:rnd(10,28)/clamp(s.sum,.2,1.2),nb:null,nbT:rnd(15,40),bend:0,pat:0,fight:null,note:'',noteT:0,mud:0,first:1,idle:0,drop:drop?1:0,spool:0,still:0};
+function newSpot(hook,drop){const s=SPOT;G={b:s.b,z:1,vz:0,line:1,fish:[],weeds:[],A:1,up:0,next:rnd(10,28)/clamp(s.sum,.35,1.2),nb:null,nbT:rnd(15,40),bend:0,pat:0,fight:null,note:'',noteT:0,mud:0,first:1,idle:0,drop:drop?1:0,spool:0,still:0};
  if(s.w)for(let i=0;i<9;i++)G.weeds.push({z:s.b-rnd(.3,2.8),e:rnd(-6,3),x:rnd(-3,3)});
  set.hook=clamp(hook??s.b-1.5,1,s.b);G.z=G.line=Math.max(1,set.hook-6);if(drop)G.z=G.line=set.hook=G.A=0;if(drop){G.look=0;scout(1)}buf=null;U.zoom=U.target=0;U.fn='';ui()}
 // a longer fish returns a stronger, wider mark. An 8 in perch is a thin line, a 26 in walleye a fat red block
@@ -158,6 +160,8 @@ const echoOf=(id,len)=>6+22*Math.log10(len/8)+({pike:1,burbot:-1.5}[id]||0);
 const CLIMB={perch:[1.5,5],walleye:[2.5,9],pike:[4,14],whitefish:[2,6],burbot:[.5,2.5],laker:[90,99]};
 // some fish never study the lure. They see it working, come up flat out and hit it: chance per fish, top speed in ft a second, how far off they will start a run
 const HOT={laker:[.32,13,28],pike:[.28,14,18],walleye:[.05,8,9]};
+// seconds with a line down and nothing hooked. After two minutes without a first fish they show up sooner and get less fussy, so a trip rarely ends empty
+let dry=0;const luck=()=>trip&&!trip.b.length||set.free?clamp((dry-120)/150,0,1.5):clamp((dry-200)/300,0,.6);
 function spawn(){const s=SPOT,ids=Object.keys(s.mix);if(!ids.length)return;let u=R()*s.sum,id=ids[0];for(const k of ids){id=k;if((u-=s.mix[k])<0)break}
  const p=SP[id],q=R(),len=p.len[0]+(p.len[1]-p.len[0])*q*q*.9+R(),side=R()<.5?-1:1;let off=rnd(...p.off);
  // lake trout cruise well up under the ice; in midwinter big perch sometimes suspend, and pike hang above bottom
@@ -220,10 +224,10 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES
  if(G.z>G.b-.08&&G.vz>.3)G.mud=6;G.mud=Math.max(0,G.mud-dt);
  // other anglers' sonar
  G.nbT-=dt;if(G.nb)G.nb.a+=dt*G.nb.v;if(G.nbT<0){if(G.nb){G.nb=null;G.nbT=rnd(40,90)}else{if(R()<p.nb)G.nb={k:1+(R()*5|0),a:0,v:rnd(60,140)};G.nbT=rnd(35,60)}}
- G.next-=dt*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)/clamp(p.sum,.2,1.25)}
+ dry+=dt;const lk=luck();G.next-=dt*(1+lk)*(1+Math.min(1,G.A)*.5+(G.mud?.5:0));if(G.next<0){if(G.fish.length<2)spawn();G.next=rnd(50,125)*(trip?.b.length&&!set.free?1.45:1)/clamp(p.sum,.35,1.25)}
  G.idle=G.fish.length?0:(G.idle||0)+dt;
  let load=0;
- for(const f of G.fish){const s=SP[f.id];f.age+=dt;const like=lu.like[f.id],dz=f.z-G.z,dist=Math.hypot(f.x,dz);let tz=G.b-f.home,sp=s.spd*.35;
+ for(const f of G.fish){const s=SP[f.id];f.age+=dt;const like=lu.like[f.id]*(1+lk*.35),dz=f.z-G.z,dist=Math.hypot(f.x,dz);let tz=G.b-f.home,sp=s.spd*.35;
   if(f.st=='charge'){charge(f,dt);if(G.fight)return;continue}
   // a lure being worked hard, or pulled away, is what sets one off
   f.cool-=dt;if(f.hot&&f.st!='leave'&&f.cool<0&&(G.A>.55||G.up>.6)&&dist<HOT[f.id][2]&&dist>3&&dz>-6&&Math.abs(f.x)<G.b*.12+2.5&&!G.fish.some(o=>o.bite||o.nib>0||o.st=='charge')&&R()<dt*.5*like){f.st='charge';f.v=1;f.top=clamp(dist*.9,3.5,HOT[f.id][1]);f.chT=0;f.bite=f.nib=0}
@@ -232,14 +236,14 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES
    if(dist<see&&Math.abs(f.x)<G.b*.1+2&&R()<dt*.7*like*f.mood){f.st='look';f.age=0}
    if(Math.abs(f.x)>G.b*.14+5)f.gone=1}
   else if(f.st=='look'){
-   const near=dist<2,ideal=near?s.near:s.call,q=Math.log((G.A+.05)/(ideal+.05))/.6,m=Math.exp(-q*q);
+   const near=dist<2,ideal=near?s.near*(f.id=='laker'?1:.85):s.call,q0=Math.log((G.A+.05)/(ideal+.05)),q=q0/(q0<0?1.1:near?.75:.9),m=Math.max(Math.exp(-q*q),G.A<ideal*6?Math.min(1,lk)*.6:0);
    const top=G.b-f.home-(f.climb??6),lost=G.z<top-1,run=near&&f.id!='laker'&&f.id!='pike'&&G.up>1.5;
-   let di=m*.24*like*f.mood*(1.1-.35*(f.big||0))-.1;
+   let di=m*.24*like*f.mood*(1.1-.35*(f.big||0))-.075;
    if(!lost&&dist<4&&G.up>(f.id=='laker'?.8:.15)&&G.up<(f.id=='laker'?5:1))di+=.1;            // easing it up and away
    if(lost)di-=.22;if(run)di-=.4;                                       // lure left its comfort zone, or was yanked away
    if(dz<-.5)di-=.1;                                                    // hook hanging below the fish
    if(near&&G.up<-.7)di-=.45;                                          // dropped on its head
-   if(near&&G.A>s.near*5+.6)di-=.2;
+   if(near&&G.A>s.near*5+1)di-=.2;
    if(f.age>30)di-=.05+(f.age-30)*.008; // nothing studies a lure forever
    if(!(f.nib>0)&&!f.bite)f.int=clamp(f.int+(near||f.int<.7?di:Math.min(di,0))*dt,0,1); // the last bit of interest is earned up close
    const gap=dz<-.5&&f.int<.5?0:(1-f.int)*(f.int>.75?.6:3.2);tz=Math.min(Math.max(G.z+gap,f.id=='laker'?0:top),G.b-.15);sp=s.spd*(.35+f.int*.9);
@@ -248,7 +252,7 @@ function step(dt){tick(dt);if(trip?.done&&!set.free)return;const p=SPOT,lu=LURES
    if(f.int>.85&&dist<.75&&!f.bite&&!(f.nib>0)&&!G.fish.some(o=>o.bite||o.nib>0)&&R()<dt*(Math.abs(G.vz)<.25?1.1:.4)){f.bite=0;f.nib=f.nib||rnd(.7,1.7);f.tick=0}
    // light taps first, then the rod tip loads
    if(f.nib>0){f.nib-=dt;tz=G.z;f.x*=.9;f.tick-=dt;if(f.tick<=0){f.tick=rnd(.22,.42);f.tap=.09;buzz([22,50,22]);SND.ding(.3);SND.ding(.16)}f.tap-=dt;if(f.tap>0)load=.2;
-    if(f.nib<=0){f.nib=0;f.bite=rnd(.9,1.6);buzz([110,40,160,40,200])}}
+    if(f.nib<=0){f.nib=0;f.bite=rnd(1.3,2.2);buzz([110,40,160,40,200])}}
    if(f.bite){f.bite-=dt;tz=G.z;f.x*=.8;load=.35+.3*Math.sin(f.age*22);if(f.bite<=0){f.bite=0;f.int=R()<.35?.55:0;say('It let go. Fine if you meant to pass on it. Set sooner if you didn\'t.')}}}
   else{f.x+=f.side*.8*dt;if(Math.abs(f.x)>G.b*.14+4)f.gone=1}
   const oz=f.z;f.z=clamp(f.z+clamp(tz-f.z,-sp*dt,sp*1.2*dt),1.5,G.b-.12);f.vz=(f.z-oz)/dt}
@@ -259,7 +263,7 @@ function charge(f,dt){const oz=f.z,dz=G.z-f.z,D=Math.hypot(f.x,dz)||.01;f.v=Math
   if(R()<(G.A>.3?.8:.45))return hookUp(f,1);
   buzz(130);G.bend=.45;f.st='look';f.int=.7;f.cool=rnd(1.5,3.5);f.x=.5*f.side;f.z=Math.min(G.b-.15,f.z+1.5);f.hot=R()<.6;say(`It slashed at your lure and missed.${f.hot?' Keep it moving, it may come back.':''}`,4)}
  else if(f.chT>4){f.st='look';f.int=.5;f.cool=4}}
-function hookUp(f,slam){buzz(slam?[280,50,280,50,160]:200);for(let i=0;i<(slam?5:2);i++)setTimeout(()=>SND.ding(.6),i*45);f.nib=0;f.st='look';acted=1;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
+function hookUp(f,slam){buzz(slam?[280,50,280,50,160]:200);for(let i=0;i<(slam?5:2);i++)setTimeout(()=>SND.ding(.6),i*45);f.nib=0;f.st='look';acted=1;dry=0;G.fight={f,slam,ten:slam?.45:.5,over:0,slack:0,run:slam?1:0,runT:slam?1.6:1.2,from:f.z};G.fish=[f];f.x=0;f.bite=0;man=0;sheet(0);$('rig').classList.add('fighting');grip();say('')}
 function strike(){if(document.querySelector('dialog[open]')||G.fight||G.drop||$('card').open)return;const f=G.fish.find(f=>f.bite);snap=1;
  if(f)hookUp(f)
  else{const n=G.fish.filter(f=>f.st=='look'&&Math.abs(f.z-G.z)<2.5);n.forEach(f=>{f.int-=.6;f.nib=0});say(n.length?'Too early. That spooked it. Wait for the rod tip to load up.':'Nothing there. Wait for a mark to slide up into your jig.')}}
@@ -306,16 +310,17 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
   else if(gap<-.5)t='The fish is above your hook. Reel up past it.';
   else if(gap<3&&f.id=='laker')t=G.A<3?'Lake trout chase. Speed up with long strokes, or reel it away.':'It is chasing. Keep that lure moving.';
   else if(gap<3.5&&lv(f)<LEAN&&Math.floor(performance.now()/5000)%2)t='Thin mark, so likely a small fish. To pass on it, reel up fast or just don\'t set the hook.';
-  else if(gap<1)t=G.A>SP[f.id].near*3+.3?'It is right under the jig. Calm the cadence down.':f.int>.6?'Nose to the jig. Ease it up a few inches, then hold.':'It is looking. Barely move the jig, or lift it slowly away.';
+  else if(gap<1)t=G.A>SP[f.id].near*5+.5?'It is right under the jig. Calm the cadence down.':f.int>.6?'Nose to the jig. Ease it up a few inches, then hold.':'It is looking. Barely move the jig, or lift it slowly away.';
   else if(f.vz<-.06)t=`A mark is climbing off the bottom, now at ${d}. Keep doing that.`;
   else t=f.int<.2?`The mark at ${d} is losing interest. Change the cadence.`:`A fish at ${d} is watching from ${ds(gap)} below.`}
  else if(G.fish.some(f=>buried(f)&&lv(f)>0)&&!set.cone)t='The bottom mark can still hide a fish lying flat on it. Jig to lift it off the bottom.';
+ else if(weedy()&&turn(7))t='Thin marks that flicker above the bottom and stay at the same depth are weeds, not fish. Tap What am I seeing? to check.';
  else if(set.cone&&dz>.35&&turn(G.fish.some(buried)?9:5))t=`Fish within ${ds(dz,1)} of bottom blend into the bottom mark here${SPOT.sl>5?', because it slopes':G.b>35?', because it is deep':''}. Press Beam for the narrow cone to split them apart.`;
  else if(!set.cone&&turn(6))t=NARROW();
  else t=G.idle>110?'No marks for a while. Open the lake map and drill somewhere else.':'Only your jig and the bottom. Jig harder to call fish in.';
  // a tip stays up long enough to read. A bite, a new note or something the player just did replaces it at once
  {const n=performance.now(),k=t.replace(/[\d.]+/g,'#');if(k!=tip.k){if(!hot&&!tip.hot&&!acted&&t!==G.note&&n<tip.till)t=tip.t;else tip={k,t,hot,till:n+1800+t.split(' ').length*330}}else tip.t=t;acted=0}
- if(!G.fight&&!G.drop){const a=G.A;$('gripd').textContent='Your jigging: '+(a<.08?'still':a<.5?'gentle':a<1.4?'lively':a<3?'hard':'very hard')}
+ if(!G.fight&&!G.drop){const a=G.A;$('gripd').textContent='Your jigging: '+(a<.12?'still':a<.9?'gentle':a<2.4?'lively':a<4.5?'hard':'very hard')}
  cue(t);if(!open)t=t.replace(/\. (Press|Turn) (Gain|Noise|Beam|the Range|the gain)/,(m,a,b)=>`. Tap the flasher, then ${a.toLowerCase()} ${b}`).replace(', then turn Select',' and turn Select');
  if($('msg').textContent!==t)$('msg').textContent=t;$('coach').className=hot?'hot':''}
 
@@ -361,8 +366,8 @@ if(!HAP)$('buzz').disabled=true;
  const hit=()=>{const n=performance.now();if(n<cool)return;if(G.fish.some(f=>f.bite||f.nib>0)){cool=n+900;strike()}};
  const ori=e=>{if(e.beta==null)return;seen=1;const a=angle(e),n=performance.now();if(zero==null)zero=a;let d=a-zero;if(d>180)d-=360;if(d<-180)d+=360;const dt=(n-lastT)/1000;
   if(lastA!=null&&dt>.004&&dt<.2){if((a-lastA)/dt>230)hit();zero+=d*Math.min(1,dt/10)}lastA=a;lastT=n;
-  // about 14 degrees to the foot. A little slack swallows the shake of a hand, so holding still really is still
-  held=clamp(held,d-.4,d+.4);if(on&&!G.fight){const m=clamp(held/14,-1,2.5);man+=(m-man)*(1-Math.exp(-Math.min(.1,Math.max(0,dt))/.05))}};
+  // about 20 degrees to the foot. A little slack swallows the shake of a hand, so holding still really is still
+  held=clamp(held,d-.8,d+.8);if(on&&!G.fight){const m=clamp(held/20,-1,2.5);man+=(m-man)*(1-Math.exp(-Math.min(.1,Math.max(0,dt))/.08))}};
  const mot=e=>{const a=e.acceleration;if(!a||a.x==null)return;seen=1;if(Math.hypot(a.x,a.y,a.z)>17)hit()};
  const stop=t=>{on=tilt=0;man=0;removeEventListener('deviceorientation',ori);removeEventListener('devicemotion',mot);b.setAttribute('aria-pressed',false);lbl(t);grip()};
  FL.tilt={ori,mot};
@@ -423,12 +428,44 @@ const row=(a,b,cl)=>{const l=document.createElement('li'),x=document.createEleme
 function chip(){const on=scoring();$('bktb').hidden=!on&&!set.free;if(set.free){$('bktt').textContent='Free fishing';$('bktn').textContent=trip?'Resume trip':'Start a trip';$('bktb').classList.remove('low')}else if(on){$('bktn').textContent=`Bucket ${trip.b.length} of ${SLOTS}`;$('bktt').textContent=mmss(trip.t)+' left';$('bktb').classList.toggle('low',trip.t<=60)}}
 // a small picture of each kept fish, taken once with the catch camera
 const pics={},pic=c=>{if(!FL.portrait)return null;return pics[c.id+c.len]??=(()=>{const a=document.createElement('canvas'),b=document.createElement('canvas');FL.portrait(c.id,c.len,a);b.width=216;b.height=120;b.getContext('2d').drawImage(a,a.width*.1,a.height*.1,a.width*.8,a.height*.8,0,0,216,120);return b})()};
+/* ---------- what am I seeing? the dial held still, with every mark named and explained ---------- */
+function marks(){const L=[],Rg=rangeFt(G.b),c0=common(4,set),dz=dead(G.b,SPOT.sl,set.cone),add=(k,z,name,head,text)=>L.push({k,z,name,head,text}),lv=f=>f.e+common(f.z,set)-beam(f.x,f.z,set);
+ if(off())return L;
+ const cl=(11+c0)/13;if(cl>.3)add('sky',cl/2,'Clutter',`Surface clutter, down to ${ds(cl,1)}`,'Always there. It is sound bouncing around the hole and the ice, not fish. Turning Gain down shrinks it.');
+ const jl=G.z>.4?LURES[set.lure].echo+common(G.z,set):-9,sunk=G.z>G.b-dz-.05;
+ if(G.z<=.4)add('note',null,'','Your lure is out of the water','Hold Out on the reel to drop it, and you will see it slide around the dial.');
+ else if(G.z>Rg||jl<=0)add('note',null,'','Your lure is not showing',G.z>Rg?'It is deeper than the dial reads. Turn Range up.':'The signal is too weak. Turn Gain up until a thin line appears that moves when you jig.');
+ else if(sunk)add('note',null,'','Your lure is hidden in the bottom mark',`It is at ${ds(G.z,1)}, too close to bottom to stand apart. Reel up a little.`);
+ else add('lure',G.z,'Lure',`Your lure, ${ds(G.z,1)}`,'The one mark that moves exactly when you jig. Lift the rod and it slides toward the surface.');
+ let n=0;for(const f of[...G.fish].sort((a,b)=>a.z-b.z)){const q=lv(f),D=Math.hypot(f.x,f.z);if(q<=0||D>Rg||f.z>G.b-dz-.05)continue;n++;const gap=f.z-G.z,A=G.A,laker=f.id=='laker',wet=G.z>.4&&!G.drop;
+  const size=q>17?'Thick, strong mark: likely a good fish, close to the middle of your beam.':q>9?'Solid mark: a medium fish, or a bigger one a little off to the side.':'Thin, weak mark: a small fish, or one at the edge of your beam.';
+  const act=f.bite?'It has your lure. Set the hook!':f.nib>0?'It is nibbling. Wait for the rod to load, then set the hook.':!wet?'It is just passing. Get your lure down to it.':f.st=='charge'?'It is racing at your lure. Keep the lure moving!':f.st=='leave'?'It lost interest and is swimming off. Next time, slow down sooner.':f.st=='cruise'?'It has not noticed your lure. Jig with bigger strokes to call it over.':
+   gap<-.5?'It is above your lure. Reel up past it, because fish look up to feed.':laker?'It is chasing. Keep the lure moving fast, or reel up away from it.':gap<2?(A>SP[f.id].near*5+.5?'It is right there looking, but your lure is moving too much. Slow right down.':f.int>.6?'It is right there and interested. Hold almost still, or lift a few inches very slowly.':'It is studying your lure. Use tiny movements, or lift slowly to make it follow.'):f.vz<-.06?'It is rising toward your lure. Keep doing what you are doing.':'It has seen your lure but is holding back. Tease it with short, gentle lifts.';
+  add('fish',D,'Fish',`${n>1?'Another fish':'A fish'}, ${ds(f.z,1)}${wet?Math.abs(gap)<.4?', right at your lure':`, ${ds(Math.abs(gap),1)} ${gap>0?'below':'above'} your lure`:''}`,size+' '+act)}
+ const w=G.weeds.filter(w=>w.e+common(w.z,set)>0&&w.z<Math.min(Rg,G.b-dz));if(w.length){const z=w.map(v=>v.z),a=Math.min(...z),b=Math.max(...z);add('weed',(a+b)/2,'Weeds',`Weeds, ${ds(a,1)} to ${ds(b,1)}`,`Thin marks that flicker but never change depth, bunched up just above bottom. A fish mark is steadier, and it moves up or down.${set.cone?' The narrow beam picks up fewer of them.':''}`)}
+ if(G.b<=Rg)add('bed',G.b+Rg*.02,'Bottom',`Bottom, ${ds(G.b,1)}`,`The thick band that never moves. A fish within ${ds(dz,1)} of it is hidden inside the band${set.cone?', so try the narrow Beam to split it out':''}.`);
+ else add('note',null,'','The bottom is not on the dial',`It is ${ds(G.b)} deep here, but the dial only reads to ${ds(Rg)}. Turn Range up.`);
+ if(G.b*2<Rg&&common(G.b,set)>2)add('sky',G.b*2+Rg*.01,'Echo',`Second echo, ${ds(G.b*2)}`,'The same bottom again. The sound bounced to the ice and back twice. Ignore it.');
+ if(G.nb&&set.ir<G.nb.k)add('note',null,'','Marks sweeping around the dial','Another angler\'s flasher nearby. Press Noise and turn Select up until they stop.');
+ if(set.gain*1.04-14>1.5)add('note',null,'','Speckle all over','Gain is too high. Turn it down until only solid marks are left.');
+ if(!n)add('note',null,'','No fish showing right now',G.drop?'Give it a few seconds. If nothing shows, you can still drop your lure and call them in.':'Jig with bigger strokes to call one in. If nothing comes for a few minutes, try another spot.');
+ return L}
+const MK={sky:'#a9bac2',lure:'#ffffff',fish:'#ffb060',weed:'#7fdc7a',bed:'#ff6a55'};
+function see(){const c=$('seec'),r=Math.min(3,devicePixelRatio||1),dlg=$('see'),L=marks();dlg.showModal();const w=c.clientWidth,h=c.clientHeight;c.width=w*r;c.height=h*r;const x=c.getContext('2d');x.scale(r,r);
+ const q=document.createElement('canvas');q.width=q.height=art.w||720;drawDial(q.getContext('2d'),q.width,0,1);const cx=w/2,cy=h/2,R0=Math.min(h/2-10,w/2-74);x.save();x.beginPath();x.arc(cx,cy,R0,0,7);x.clip();x.drawImage(q,cx-R0,cy-R0,R0*2,R0*2);x.restore();
+ // names sit beside the dial, each with a line to its mark, nudged apart where they would touch
+ const m=dialMap(),ang=z=>(m.h?(z/m.Rg*(m.h-8)+m.h+4)/N:z/m.Rg)*6.28319,P=L.filter(p=>p.z!=null&&p.z<=m.Rg*1.02).map(p=>{const a=ang(p.z);return{...p,a,s:Math.sin(a)>=0?1:-1,y:cy-Math.cos(a)*(R0+8)}});
+ for(const s of[1,-1]){const g=P.filter(p=>p.s==s).sort((a,b)=>a.y-b.y);g.forEach((p,i)=>{if(i)p.y=Math.max(p.y,g[i-1].y+19)});let lim=h-10;for(let i=g.length;i--;){g[i].y=Math.max(12,Math.min(g[i].y,lim));lim=g[i].y-19}}
+ x.textBaseline='middle';x.font='700 15px Barlow,sans-serif';for(const p of P){const ex=cx+p.s*(R0+13),mx=cx+Math.sin(p.a)*R0*.88,my=cy-Math.cos(p.a)*R0*.88;x.strokeStyle='#000a';x.lineWidth=4;const ln=()=>{x.beginPath();x.moveTo(mx,my);x.lineTo(cx+p.s*Math.max(Math.abs(Math.sin(p.a))*(R0+5),4),cy-Math.cos(p.a)*(R0+5));x.lineTo(ex,p.y);x.stroke()};ln();x.strokeStyle=x.fillStyle=MK[p.k];x.lineWidth=1.8;ln();x.beginPath();x.arc(mx,my,3.4,0,7);x.fill();x.textAlign=p.s>0?'left':'right';x.fillText(p.name,ex+p.s*4,p.y)}
+ const u=$('seel');u.textContent='';if(off())L.push({k:'note',head:'Your flasher is off',text:'Turn the Range dial up one click to switch it on.'});const o={fish:0,lure:1,weed:2,bed:3,note:4,sky:5};
+ for(const p of L.sort((a,b)=>o[a.k]-o[b.k])){const l=document.createElement('li'),b=document.createElement('b'),t=document.createElement('p');b.textContent=p.head;t.textContent=p.text;l.style.borderColor=MK[p.k]||'#55646c';l.append(b,t);u.append(l)}dlg.scrollTop=0}
+$('seeb').onclick=see;$('seex').onclick=()=>$('see').close();
 function bucket(){const d=trip.done,b=trip.b,u=$('bktl'),n=score(b);u.textContent='';for(const c of b){const l=row(`${SP[c.id].n}, ${c.len} in`,points(c.id,c.len),'f'),p=pic(c);if(p)l.prepend(p);u.append(l)}for(let i=b.length;i<SLOTS;i++)u.append(row('Empty','','none'));if(b.length)u.append(row(`${kinds(b)} ${kinds(b)>1?'different species':'species'}`,'+'+BONUS*kinds(b),'sum'));
  $('bkth').textContent=!d?'Your bucket':b.length>=SLOTS?'Bucket full':trip.t<=0?'Time is up':'Trip over';$('bkts').textContent=n+(n==1?' point':' points');
  const was=d?trip.was:best;$('bktm').textContent=d?!n?'No fish kept this time.':n>was?was?`New high score! You beat ${was}.`:'That is your first high score. Try to beat it.':n==was?'You matched your high score.':`High score: ${was}. You were ${was-n} short.`:`${mmss(trip.t)} left. ${best?`High score to beat: ${best}.`:'No high score yet.'} Fish in the bucket stay in the bucket.`;
  $('bktm').classList.toggle('win',!!d&&n>was);$('bkta').textContent=d?'New trip':'Keep fishing';$('bktz').textContent=d?'Free fishing':'End trip now';$('bktz').dataset.sure='';if(!$('bkt').open)$('bkt').showModal()}
 function finish(){if(trip.done)return;const n=score(trip.b);trip.done=1;trip.was=best;best=Math.max(best,n);hold=0;save();chip();title();bucket()}
-const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0}},fresh=()=>{FL.clearIce?.();powerOff();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
+const newTrip=()=>{trip={t:TRIP,b:[],done:0,was:0};dry=0},fresh=()=>{FL.clearIce?.();powerOff();ui();newSpot(0,1);sheet(0);chip();save();LK.open(1)};
 $('bktb').onclick=()=>{if(!set.free)return bucket();if(G.fight)return;set.free=0;if(!trip)newTrip();fresh()};$('bkt').addEventListener('cancel',e=>{if(trip.done)e.preventDefault()});
 $('bkta').onclick=()=>{$('bkt').close();if(trip.done){newTrip();fresh()}};
 $('bktz').onclick=e=>{if(trip.done){$('bkt').close();set.free=1;trip=null;title();fresh()}else if(e.target.dataset.sure){finish()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to end'}};

@@ -45,8 +45,8 @@ window.SND=(()=>{
  function set(v){on=v?1:0;if(on)wake();else if(ac){out.gain.cancelScheduledValues(ac.currentTime);out.gain.setTargetAtTime(0,ac.currentTime,.05);setTimeout(()=>{if(!on)ac.suspend()},300)}}
  // y: rod tip height in feet. ring: how hard the bell is shaking, 0 to 1
  function tick(dt,y,ring){if(!on||!ac||ac.state!='running')return;const t=ac.currentTime;
-  const v=tip==null?0:Math.min(14,Math.abs(y-tip)/dt);tip=y;sp+=(v-sp)*Math.min(1,dt*22);const k=Math.max(0,Math.min(1,(sp-.8)/7));
-  swish.gain.setTargetAtTime(1.15*k**1.15,t,.025);sband.frequency.setTargetAtTime(750+1900*k,t,.03);
+  const v=tip==null?0:Math.min(14,Math.abs(y-tip)/dt);tip=y;sp+=(v-sp)*Math.min(1,dt*22);const k=Math.max(0,Math.min(1,(sp-1.2)/8));
+  swish.gain.setTargetAtTime(.34*k**1.2,t,.025);sband.frequency.setTargetAtTime(750+1900*k,t,.03);
   if((gt-=dt)<0){gt=rnd(1.8,4.5);const g=Math.random()**1.4;gust.gain.setTargetAtTime(.1+.17*g,t,rnd(.8,1.8));whis.g.gain.setTargetAtTime(.02+.1*g*g,t,1.4);whis.frequency.setTargetAtTime(620+rnd(0,120)+300*g,t,1.6)}
   if(ring>0&&(next-=dt)<0){next=rnd(.5,1.5)/(3+13*ring);ding(.12+.5*ring)}else if(!(ring>0))next=0}
  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(on)ac.resume()});

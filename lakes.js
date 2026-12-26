@@ -9,7 +9,7 @@ const HAS={prairie:['walleye','perch','pike'],shield:['laker','whitefish','walle
 const RULE={
  walleye:['12 to 25 ft. In low light, 10 to 16 ft on weed edges and flats next to deeper water.','Humps, points and main breaks. 25 to 35 ft by day in deep lakes, about 20 ft at dawn and dusk.','Bay flats that connect to a deep break, 5 to 15 ft, then out to 25 ft.'],
  perch:['Under 10 ft in the last green weeds. Jig hard and keep moving.','20 to 35 ft on drop-offs and mud flats, close to bottom. Best in the middle of the day.','Back shallower, 12 to 20 ft, over mud where insects hatch.'],
- pike:['6 to 12 ft on weed edges and the first break.','8 to 10 ft on small humps, or 20 to 25 ft on the sharpest breaks.','3 to 12 ft in shallow, soft-bottomed bays.'],
+ pike:['5 to 12 ft on weedy flats, weed edges and the first break.','6 to 12 ft on shallow flats, weeds and small humps, or 20 to 25 ft on the sharpest breaks.','3 to 12 ft in shallow, soft-bottomed bays.'],
  laker:['20 to 60 ft of water, but the fish cruise 15 to 25 ft under the ice.','Start over 50 ft of water by reefs and points. Look high in the water column.','Reefs, saddles and basin edges. They cruise well off bottom.'],
  whitefish:['40 to 60 ft flats, within 2 to 3 ft of bottom.','40 to 60 ft flats, within 2 to 3 ft of bottom.','40 to 60 ft flats, within 2 to 3 ft of bottom.'],
  burbot:['The deepest holes in the lake, after dark.','The deepest holes in the lake, after dark.','The deepest holes in the lake, after dark.']};
@@ -47,7 +47,7 @@ function score(L,sp,q,se,ti){const d=q.d,deep=L.max>42;let v=0;
  if(sp=='walleye'){v=se==0?(ti==1?tz(d,6,10,16,25):tz(d,8,12,25,33)):se==1?(ti==1?tz(d,10,16,24,32):deep?tz(d,16,25,35,46):tz(d,9,13,27,36)):tz(d,4,ti==1?5:8,ti==1?15:22,31);
   v*=.45+.55*Math.max(q.brk,q.hump,se==2?q.soft*.8:0,se==0?q.weed:0);v*=[.8,1.15,.5][ti]}
  if(sp=='perch'){v=se==0?tz(d,2,4,10,15)*(.4+.6*q.weed):se==1?tz(d,13,20,35,43)*(.5+.5*Math.max(q.soft,q.brk*.7)):tz(d,8,12,20,28)*(.4+.6*q.soft);v*=[1.15,.7,.12][ti]}
- if(sp=='pike'){v=se==0?tz(d,3,6,12,20)*(.4+.6*Math.max(q.weed,q.brk)):se==1?Math.max(tz(d,5,8,11,16)*(.3+.7*Math.max(q.hump,q.weed*.7)),tz(d,14,20,25,32)*(.15+.85*q.brk)):tz(d,2,3,12,17)*(.4+.6*q.soft);v*=[.75,.75,.15][ti]}
+ if(sp=='pike'){v=se==0?tz(d,3,5,12,20)*(.6+.4*Math.max(q.weed,q.brk)):se==1?Math.max(tz(d,3,6,12,17)*(.55+.45*Math.max(q.hump,q.weed,q.soft*.6)),tz(d,14,20,25,32)*(.15+.85*q.brk)):tz(d,2,3,12,17)*(.4+.6*q.soft);v*=[.75,.75,.15][ti]}
  if(sp=='laker')v=(se==0?tz(d,18,28,65,115):se==1?tz(d,32,50,120,200):tz(d,28,40,110,200))*(.55+.45*Math.max(q.brk,q.hump))*[.85,1.15,.15][ti];
  if(sp=='whitefish')v=tz(d,30,40,60,78)*(.45+.55*q.soft)*[1,.9,.4][ti];
  if(sp=='burbot')v=d>22?ss(.66,.92,d/L.max)*(.7+.3*q.hole)*[.12,.45,1.2][ti]:0;
