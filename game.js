@@ -199,7 +199,9 @@ function lower(dt){const old=G.z,v=lineV();if(hold)holdT+=dt;
 const spoolUi=()=>{$('down').classList.toggle('cue',!!G.drop&&!G.z&&!off()&&rangeFt(G.b)>=G.b&&!tooLong()&&set.gain>=wantGain())};
 const tooLong=()=>rangeFt(G.b)>(set.met?RM.map(v=>v*M):RFT).find((v,i)=>i&&v>=G.b*1.05);
 // the lowest gain that shows this lure all the way to the bottom
-const wantGain=()=>clamp(Math.ceil((3-LURES[set.lure].echo-common(G.b,{...set,gain:0}))/1.76),2,16);
+const wantGain=()=>clamp(Math.ceil((.5-LURES[set.lure].echo-common(G.b,{...set,gain:0}))/1.76),1,16);
+// shallow water sends back strong marks at very little gain. Extra gain there only fattens the clutter and the marks
+const overGain=()=>G.b<=15&&set.gain>=wantGain()+5;
 /* ---------- the trip: ten minutes, five fish, no swapping ---------- */
 const TRIP=600,SLOTS=5,BONUS=25,LIM={walleye:2,pike:2,laker:1,whitefish:1,burbot:1,perch:SLOTS};
 // 10 points for the smallest of its kind up to 100 for the biggest, so every species is worth chasing
@@ -294,7 +296,8 @@ function coach(){let t,hot=0;if(!set.cone)G.nar=1;const Rg=rangeFt(G.b),bite=G.f
  else if(!set.hint)t='Coach is off. Read the dial and watch the rod tip.';
  else if(off())t='Your flasher is off. Turn the Range dial up to switch it on.';
  else if(G.drop&&Rg>=G.b&&tooLong())t='The range is too long, so everything is squeezed at the top. Turn the Range dial down until the bottom sits near the end.';
- else if(G.drop&&Rg>=G.b&&set.gain<wantGain()&&(!G.z||jl<4))t=`Gain is too low to show your lure${G.z?' at this depth':' down there'}. Press Gain, then turn Select up to about ${wantGain()}.`;
+ else if(G.drop&&Rg>=G.b&&set.gain<wantGain()&&(!G.z||jl<=.5))t=`Gain is too low to show your lure${G.z?' at this depth':' down there'}. Press Gain, then turn Select up to about ${wantGain()}.`;
+ else if(Rg>=G.b&&overGain()&&(G.drop?!G.z:!f&&turn(7)))t=`Only ${ds(G.b)} of water here, so marks come back strong. Turn the gain down to about ${wantGain()+1} for a cleaner dial.`;
  else if(G.drop&&Rg>=G.b&&!G.z){if(f)G.saw=1;t=f?`${seen.length>1?'Marks':'A mark'} at ${ds(f.z)}${G.b-f.z<4?', near bottom':''}. Fish are here. Hold Out on the reel to drop your lure.`:G.look>8&&set.cone&&!G.nar?`Nothing showing yet. Fish within ${ds(dz,1)} of bottom are hidden inside the bottom mark on the wide beam. Press Beam to switch to the narrow one and check.`:G.look>8&&!set.cone&&turn(7)?NARROW():G.look<20?'Look for marks above the bottom. Fish show as a separate line. Hold Out on the reel when you want to drop.':G.saw?'That fish moved off. Drop your lure to call it back, or drill somewhere else.':'No fish under this hole. Tap the lake name up top and drill a new one, or drop your lure and wait.'}
  else if(G.drop&&Rg>=G.b&&hold>0)t=G.z<4?'Sinking. It will show once it drops out of the red surface clutter.':G.b-G.z<4?'Almost there. Let go a foot or two off the bottom.':`That moving line is your lure, at ${ds(G.z)}. Bottom is ${ds(G.b)}.`;
  else if(G.drop&&Rg>=G.b)t=`Stopped at ${ds(G.z,1)}. Hold Out to keep going, or leave it there to start fishing.`;
@@ -447,6 +450,7 @@ function marks(){const L=[],Rg=rangeFt(G.b),c0=common(4,set),dz=dead(G.b,SPOT.sl
  else add('note',null,'','The bottom is not on the dial',`It is ${ds(G.b)} deep here, but the dial only reads to ${ds(Rg)}. Turn Range up.`);
  if(G.b*2<Rg&&common(G.b,set)>2)add('sky',G.b*2+Rg*.01,'Echo',`Second echo, ${ds(G.b*2)}`,'The same bottom again. The sound bounced to the ice and back twice. Ignore it.');
  if(G.nb&&set.ir<G.nb.k)add('note',null,'','Marks sweeping around the dial','Another angler\'s flasher nearby. Press Noise and turn Select up until they stop.');
+ if(overGain()&&set.gain*1.04-14<=1.5)add('note',null,'','More gain than you need',`In ${ds(G.b)} of water the marks are strong already. Gain ${wantGain()+1} is plenty, and it shrinks the clutter and the fat marks.`);
  if(set.gain*1.04-14>1.5)add('note',null,'','Speckle all over','Gain is too high. Turn it down until only solid marks are left.');
  if(!n)add('note',null,'','No fish showing right now',G.drop?'Give it a few seconds. If nothing shows, you can still drop your lure and call them in.':'Jig with bigger strokes to call one in. If nothing comes for a few minutes, try another spot.');
  return L}
