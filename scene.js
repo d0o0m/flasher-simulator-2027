@@ -214,11 +214,11 @@ function under(t,d){const G=FL.G,k=Math.min(1,G.b/90),dep=Math.min(1,G.z/60),br=
  rays.forEach((r,i)=>{r.position.y=uc.position.y+1.8;r.material.opacity=(.05+.05*Math.sin(t*.0006+i*2))*br*1.6});
  const seen=new Set(G.fish);for(const[f,o]of live)if(!seen.has(f)){o.visible=false;(pool[o.userData.id]??=[]).push(o);live.delete(f)}
  for(const f of G.fish){let o=live.get(f);if(!o){o=pool[f.id]?.pop();if(!o){o=makeFish(R,f.id);o.userData.id=f.id;U.add(o)}o.visible=true;o.userData.dir=null;live.set(f,o)}
-  const L=f.len/12,D=o.userData,cruise=f.st!='look',want=G.fight?1:cruise?Math.sign(f.st=='leave'?f.side:f.vx)||1:f.x>=0?-1:1;D.dir??=want;D.dir+=(want-D.dir)*Math.min(1,d*2.2);
+  const L=f.len/12,D=o.userData,cruise=f.st!='look'&&f.st!='charge',want=G.fight?1:cruise?Math.sign(f.st=='leave'?f.side:f.vx)||1:f.x>=0?-1:1;D.dir??=want;D.dir+=(want-D.dir)*Math.min(1,d*2.2);
   const back=cruise?0:1,yaw=(1-D.dir)/2*Math.PI;D.b=(D.b??back)+(back-(D.b??back))*Math.min(1,d*1.5);
   o.scale.setScalar(L);const nose=L*.5*D.b;o.position.set(f.x-Math.cos(yaw)*nose,-f.z-.05,-.9*(1-D.b)*(.5+(f.len*7%5)/3)+Math.sin(yaw)*nose);
-  const p=G.fight?1.1:Math.max(-.6,Math.min(.6,-(f.vz||0)*.5));D.p=(D.p||0)+(p-(D.p||0))*Math.min(1,d*3);o.rotation.set(0,yaw+.16*Math.sin(t*.0007+f.len),D.p,'YXZ');
-  const sp=G.fight?13:f.bite?9:3+Math.abs(f.vz||0)*5;D.sw.t.value+=d*sp;D.sw.a.value=G.fight?.05:.02+Math.min(.02,Math.abs(f.vz||0)*.02)}}
+  const p=G.fight?1.1:Math.max(-.6,Math.min(f.st=='charge'?1.05:.6,-(f.vz||0)*.5));D.p=(D.p||0)+(p-(D.p||0))*Math.min(1,d*(f.st=='charge'?9:3));o.rotation.set(0,yaw+.16*Math.sin(t*.0007+f.len),D.p,'YXZ');
+  const sp=G.fight?13:f.bite?9:Math.min(24,3+Math.abs(f.vz||0)*5);D.sw.t.value+=d*sp;D.sw.a.value=G.fight?.05:.02+Math.min(.02,Math.abs(f.vz||0)*.02)}}
 
 /* ---- catch: portrait and a fish left on the snow ---- */
 const C=new T.Scene(),cc=new T.PerspectiveCamera(19.5,16/9,.1,60);C.environment=S.environment;C.environmentIntensity=.75;

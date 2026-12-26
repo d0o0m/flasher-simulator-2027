@@ -149,7 +149,7 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
  <div><h2>Your catch</h2><ul class="log" id="log"></ul>
   <p class="fine">A new hole starts with your lure out of the water and the flasher switched off. Turn the Range dial up one click to switch it on. That is x1, which reads to 20 ft. Gain starts at 1. Think about how deep you drilled, turn Range up until it covers that depth, raise Gain until small marks show, then hold Out on the reel to drop the lure and let go when it is deep enough. Hold In to wind it up, or tap In for a few inches. Fish start showing up once the lure is set.</p>
   <p class="fine">Tap the flasher to open its controls. Press a key such as Gain, then turn the Select dial to change it. Turn a dial by dragging around it, tapping its left or right side, or using the buttons under it. Hold Gain for the backlight, Noise for meters, Beam for battery voltage. The dials and keys on the flasher itself work too.</p>
-  <p class="fine">The phone buzzes for a fish: light taps for a nibble, a hard pulse for a bite, then the fight. The dials and keys give a small click. On iPhone, keep your thumb on the rod grip, because the buzz only comes through while you are touching it. Tilt is on when you start: tip the phone to jig, snap it up to set the hook. You can turn it off under Options and slide the rod grip instead. Change your lure on the lake map. Keyboard: <kbd>W</kbd> reel, <kbd>S</kbd> let out, <kbd>J</kbd> snap the rod, <kbd>F</kbd> set the hook.</p>
+  <p class="fine">The phone buzzes for a fish: light taps for a nibble, a hard pulse for a bite, then the fight. The dials and keys give a small click. You also hear those clicks, the breeze, the swish of your rod tip, and a rattle bell on the rod that rings on a nibble, a bite and through the fight. Turn Sound off under Options. An iPhone on silent mode stays quiet. On iPhone, keep your thumb on the rod grip, because the buzz only comes through while you are touching it. Tilt is on when you start: tip the phone to jig, snap it up to set the hook. You can turn it off under Options and slide the rod grip instead. Change your lure on the lake map. Keyboard: <kbd>W</kbd> reel, <kbd>S</kbd> let out, <kbd>J</kbd> snap the rod, <kbd>F</kbd> set the hook.</p>
   <p class="fine">Modeled on the controls of the Humminbird ICE-55. Not made by or affiliated with Humminbird. Fish depths, structure and timing follow the ice rules in SK Bite Advisor. The lakes are made up, and fish behavior is simplified for play.</p></div>
 </div></dialog>
 <dialog id="how" aria-labelledby="howh"><div class="hhead"><h2 id="howh" tabindex="-1" autofocus>How to play</h2><button id="hclose">Close</button></div>
@@ -183,7 +183,8 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
   <li><b>Call fish in:</b> use bigger, quicker strokes when the dial is empty.</li>
   <li><b>Lead them up:</b> an interested fish will follow the lure up off the bottom. Tap <b>In</b> or lift slowly, and watch its mark climb. Hold In too long and you pull the lure away from it.</li>
   <li><b>Make them bite:</b> when a mark comes close, barely move it, or lift slowly. Lake trout are the exception, so keep it moving fast for them.</li>
-  <li><b>Set the hook:</b> snap the phone up when you feel the bite, or tap Set hook.</li></ul>
+  <li><b>Hang on:</b> now and then a lake trout or pike sees a hard-working lure, comes screaming up and hammers it. Most of them hook themselves, so let that first run go, then hold <b>In</b>.</li>
+  <li><b>Set the hook:</b> snap the phone up when you feel the bite or hear the rattle bell, or tap Set hook.</li></ul>
   <p>Fish react to how the lure is really moving, and the rod grip shows how hard you are jigging: still, gentle, lively or hard. If motion is blocked, or you are on a computer, slide the rod grip up and down instead. You can turn Tilt off under Options.</p></section>
  <section><h3>What is real and what is not</h3><p>Range, gain, beam width, fish size and fish hidden tight to the bottom all change the dial much as they do on a real unit. The controls are modeled on the Humminbird ICE-55. This is not made by or affiliated with Humminbird. The lakes are made up, and the fish are simplified and bite more often than real ones.</p></section>
 </div><div class="hfoot"><button id="hplay">Start fishing</button></div></dialog>
@@ -196,6 +197,7 @@ kbd{font:600 14px Barlow,sans-serif;border:1px solid var(--line);border-radius:4
  <div class="msel"><label>Ice<select id="mseason"></select></label><label>Time<select id="mtime"></select></label><label>Target<select id="mfish"></select></label><label>Lure<select id="lure"></select></label></div>
  <p id="mrule"></p><button id="drill">Drill here</button></div></dialog>
 <dialog id="card"><canvas id="cardfish"></canvas><h2 id="cardh"></h2><p id="cards"></p><p id="cardp"></p><div class="cbtn"><button id="letgo">Let it go</button><button id="keep">Keep it</button></div></dialog>
+<script src="sound.js"></script>
 <script src="lakes.js"></script>
 <script src="game.js"></script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}</script>
