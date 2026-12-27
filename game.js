@@ -426,7 +426,7 @@ $('lure').innerHTML=[1,4,2,3,0].map(i=>`<option value="${i}">${LURES[i].n}</opti
 // a new hole, or new season or time at the same one
 const powerOff=()=>{set.range=0;set.gain=1;set.ir=0;set.cone=1;U.fn='';U.fnT=U.zoom=U.target=U.volt=0;U.spin=-10;buf=null};
 const drill=()=>{SND.drill();FL.clearIce?.();SPOT=LK.current();$('rig').classList.remove('fighting');set.night=set.time==2?1:0;powerOff();set.tip=0;newSpot(0,1);sheet(0);grip();ui();save();say('Hole drilled. Set up your flasher, then drop your lure.',4)};
-LK.init(set,holes,{save:()=>save(),drill,// back to the same hole: no drilling and the flasher keeps its settings, but the lure has to go down again
+LK.init(set,holes,{save:()=>save(),drill,home:()=>home(),// back to the same hole: no drilling and the flasher keeps its settings, but the lure has to go down again
  back(){SPOT=LK.current();set.night=set.time==2?1:0;redrop();save();say(off()?'Back at your hole. Turn the flasher on, then hold Out to lower your lure.':'Back at your hole. Hold Out to send your lure down.',5)}});$('spot').onclick=()=>G.fight?say('You have a fish on. Land it before you open the map.',4):LK.open();
 $('lure').onchange=e=>{set.lure=+e.target.value;save()};
 // the reel: hold the spool side and the bail opens, so line falls until you let go, hold the handle and it winds in
@@ -506,7 +506,7 @@ $('bkt').addEventListener('close',()=>{if(!set.free&&trip?.done)bucket()}); // a
 $('bkta').onclick=()=>{if(trip.done&&early())return;$('bkt').close();if(trip.done){newTrip();fresh()}};
 $('bktz').onclick=e=>{if(e.target.dataset.sure){finish()}else{e.target.dataset.sure=1;e.target.textContent='Tap again to end'}};
 // what the title screen offers: a new trip, or the one left unfinished
-function title(){const on=trip&&!trip.done;$('play').textContent=on?`Resume trip, ${mmss(trip.t)} left`:'Start fishing';$('hs').textContent=best?`High score ${best}`:'';$('hs').hidden=!best}
+function title(){const on=trip&&!trip.done&&(trip.t<TRIP||trip.b.length);$('play').textContent=on?`Resume trip, ${mmss(trip.t)} left`:'Start fishing';$('hs').textContent=best?`High score ${best}`:'';$('hs').hidden=!best}
 {const T=$('hlim'),cell=(r,t,h)=>{const c=document.createElement(h?'th':'td');c.textContent=t;r.append(c)},WHERE={perch:'Prairie, valley',walleye:'All lakes',pike:'All lakes',laker:'Northern',whitefish:'Deeper lakes',burbot:'Deeper lakes, best at night'};
  for(const id of['walleye','pike','perch','laker','whitefish','burbot']){const r=T.insertRow(),[a,b]=SP[id].len;cell(r,SP[id].n,1);cell(r,id=='perch'?'Any':LIM[id]);cell(r,a+' in');cell(r,b+' in');cell(r,WHERE[id])}
  const ex=[['walleye',24],['walleye',18],['perch',12],['perch',9],['pike',30]].map(([id,len])=>({id,len})),u=$('hex');for(const c of ex)u.append(row(`${SP[c.id].n}, ${c.len} in`,points(c.id,c.len)));u.append(row(`${kinds(ex)} different species`,'+'+BONUS*kinds(ex)),row('Bucket score',score(ex),'sum'))}
@@ -554,6 +554,8 @@ function start(d){let s={};try{s=JSON.parse(localStorage.getItem('flasher-v2'))|
  for(const k in set)if(typeof o.set?.[k]=='number'&&isFinite(o.set[k]))set[k]=o.set[k];
  if(Array.isArray(o.log))log=o.log;if(o.best>0)best=Math.round(o.best);{const q=o.trip;if(q&&!q.done&&q.t>0&&q.t<=TRIP&&Array.isArray(q.b)&&q.b.length<SLOTS&&q.b.every(c=>LIM[c?.id]&&isFinite(c.len)))trip={t:+q.t,b:q.b,done:0,was:0};else if(q&&!q.done&&q.t<=0&&Array.isArray(q.b))best=Math.max(best,score(q.b.filter(c=>LIM[c?.id]&&isFinite(c.len))))}title();
  if(Array.isArray(o.holes))holes.push(...o.holes.filter(q=>q&&isFinite(q.x)&&isFinite(q.y)));if(set.lake!=3||!(set.seed>0)){set.lake=3;set.seed=LK.roll();set.hx=-1}set.season=clamp(set.season|0,0,2);set.time=clamp(set.time|0,0,2);set.night=set.time==2?1:0;const fresh=!(set.hx>=0);SPOT=LK.current();if(fresh)set.hook=Math.max(1,SPOT.b-1.5);if(!(o.set?.v>=4))set.snd=1;set.snd=set.snd?1:0;for(const[k,m]of[['pal',2],['cone',1],['range',4],['gain',25],['ir',10],['lure',4]])set[k]=clamp(set[k]|0,k=='gain'?1:0,m);if(!HAP)set.buzz=0;else if(HAP&&!(o.set?.v>=3))set.buzz=1;set.v=4;set.free=0;powerOff();newSpot(0,1);sheet(0);drawLog();mute();mini();SND.set(set.snd);requestAnimationFrame(frame);onplay=()=>LK.open(1)} // every session starts by picking a spot
+// Home on the map: back to the title, where How to play has the tutorial. The trip and its clock wait there
+const home=()=>{hold=0;sheet(0);title();save();splash=1;rig.inert=true;$('splash').classList.remove('gone')};
 /* the guided lesson in tutorial.js plays in the real game. It borrows everything, saves nothing, and puts it all back at the end */
 {const L=FL.lesson;let kept;
  L.begin=then=>{save();kept=JSON.stringify({set,log,holes,trip,best});L.on=1;LK.shut();for(const d of document.querySelectorAll('dialog[open]'))d.close();trip=null;set.free=1;set.alert=1;set.lure=1;set.met=set.pal=0;hold=0;cam=0;$('cam').setAttribute('aria-pressed',false);
